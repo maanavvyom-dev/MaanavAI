@@ -1,0 +1,62 @@
+# Virtual environments & Python caches
+.venv/
+.venv_broken/
+tts_venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.cache/
+.ollama/
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# Personal runtime state & logs
+chats.json
+chats.json.*.bak
+chat_history.json
+memory.json
+settings.json
+routines.json
+logs/
+*.log
+*.log.*
+*.tmp
+*.bak
+
+# Large local models, binaries, installers, media, and node dependencies
+models/
+chatgpt/
+Microsoft VS Code/
+mcp-filesystem/node_modules/
+*.exe
+*.zip
+*.lnk
+*.wav
+*.onnx
+*.bin
+*.task
+
+# Local legacy backups & scratch files
+app_backup.py
+app_before_*.py
+app_fun_ui_backup.py
+app_gemini_working.py
+app_openai_backup.py
+app_phase1_backup.py
+app_voice_working.py
+app_working_backup.py
+ui_test_backup.py
+ui_test.py
+app.p
+cd
+type
+rock paper sciccor
+gemini_test.py
+ollama_test.py
+test_gemini_ai.py
+test_perf.py
+maanav_ai_interface.tsx

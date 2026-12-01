@@ -1,0 +1,12 @@
+{
+  "servers": {
+    "maanav-filesystem": {
+      "type": "stdio",
+      "command": "node",
+      "args": [
+        "${workspaceFolder}\\mcp-filesystem\\node_modules\\@modelcontextprotocol\\server-filesystem\\dist\\index.js",
+        "${workspaceFolder}"
+      ]
+    }
+  }
+}

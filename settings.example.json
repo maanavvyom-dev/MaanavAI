@@ -1,0 +1,14 @@
+{
+  "expressive_voice": false,
+  "response_style": "natural",
+  "speak_responses": true,
+  "wake_listening": true,
+  "file_search_roots": [],
+  "whatsapp_contacts": {},
+  "search_all_drives": true,
+  "shortcut_galaxy_voice": "Ctrl+Alt+Space",
+  "shortcut_chat_dictation": "Ctrl+Alt+D",
+  "theme": {
+    "preset": "friday"
+  }
+}

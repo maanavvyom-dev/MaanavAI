@@ -1,0 +1,12 @@
+openai>=1.0.0
+google-genai
+ollama
+pillow
+numpy
+SpeechRecognition
+PyAudioWPatch; sys_platform == "win32"
+faster-whisper
+pyttsx3
+psutil
+pycaw; sys_platform == "win32"
+pywin32; sys_platform == "win32"
