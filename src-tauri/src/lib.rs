@@ -1,11 +1,19 @@
 use futures_util::StreamExt;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
+use std::net::{SocketAddr, TcpStream};
+use std::path::{Path, PathBuf};
+use std::process::{Child, Command, Stdio};
 use std::sync::{
     atomic::{AtomicBool, Ordering},
-    Arc,
+    Arc, Mutex,
 };
 use std::time::{Duration, Instant};
+#[cfg(windows)]
+use std::os::windows::process::CommandExt;
+
+#[cfg(windows)]
+const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 use tauri::ipc::Channel;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
@@ -32,6 +40,7 @@ struct AppState {
     cancel_flag: Arc<AtomicBool>,
     models_cache: Arc<RwLock<Option<(Instant, Vec<OllamaModelInfo>)>>>,
     gemini_cooldown_until: Arc<RwLock<Option<Instant>>>,
+    spawned_sidecar: Arc<Mutex<Option<Child>>>,
 }
 
 impl AppState {
@@ -65,6 +74,126 @@ impl AppState {
             cancel_flag: Arc::new(AtomicBool::new(false)),
             models_cache: Arc::new(RwLock::new(None)),
             gemini_cooldown_until: Arc::new(RwLock::new(None)),
+            spawned_sidecar: Arc::new(Mutex::new(None)),
+        }
+    }
+}
+
+fn port_is_open(port: u16) -> bool {
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    TcpStream::connect_timeout(&addr, Duration::from_millis(120)).is_ok()
+}
+
+fn locate_project_root() -> Option<PathBuf> {
+    let mut candidates: Vec<PathBuf> = Vec::new();
+    if let Ok(env_root) = std::env::var("MAANAV_PROJECT_ROOT") {
+        if !env_root.trim().is_empty() {
+            candidates.push(PathBuf::from(env_root.trim()));
+        }
+    }
+    if let Ok(exe) = std::env::current_exe() {
+        let mut dir = exe.parent().map(Path::to_path_buf);
+        for _ in 0..5 {
+            if let Some(d) = dir {
+                candidates.push(d.clone());
+                dir = d.parent().map(Path::to_path_buf);
+            } else {
+                break;
+            }
+        }
+    }
+    if let Ok(cwd) = std::env::current_dir() {
+        candidates.push(cwd);
+    }
+    // Compile-time workspace root fallback so the installed app finds python-sidecar & .venv
+    if let Some(parent) = Path::new(env!("CARGO_MANIFEST_DIR")).parent() {
+        candidates.push(parent.to_path_buf());
+    }
+    candidates
+        .into_iter()
+        .find(|p| p.join("python-sidecar").join("server.py").is_file())
+}
+
+fn maybe_spawn_sidecar(slot: &Arc<Mutex<Option<Child>>>) {
+    if port_is_open(8008) {
+        return;
+    }
+    let Some(root) = locate_project_root() else {
+        eprintln!("[MAANAV TAURI] Could not locate python-sidecar/server.py");
+        return;
+    };
+    let script = root.join("python-sidecar").join("server.py");
+    let venv_python = root.join(".venv").join("Scripts").join("python.exe");
+    let python_exe = if venv_python.is_file() {
+        venv_python
+    } else {
+        PathBuf::from("python")
+    };
+
+    let logs_dir = root.join("logs");
+    let _ = std::fs::create_dir_all(&logs_dir);
+    let log_file = logs_dir.join("sidecar-app.log");
+    let stdout = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&log_file)
+        .map(Stdio::from)
+        .unwrap_or_else(|_| Stdio::null());
+    let stderr = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(&log_file)
+        .map(Stdio::from)
+        .unwrap_or_else(|_| Stdio::null());
+
+    let mut cmd = Command::new(&python_exe);
+    cmd.arg(&script)
+        .current_dir(&root)
+        .stdin(Stdio::null())
+        .stdout(stdout)
+        .stderr(stderr);
+    #[cfg(windows)]
+    cmd.creation_flags(CREATE_NO_WINDOW);
+
+    match cmd.spawn() {
+        Ok(child) => {
+            if let Ok(mut guard) = slot.lock() {
+                *guard = Some(child);
+            }
+        }
+        Err(err) => {
+            eprintln!("[MAANAV TAURI] Failed to auto-start Python sidecar: {}", err);
+        }
+    }
+}
+
+fn maybe_spawn_ollama() {
+    if port_is_open(11434) {
+        return;
+    }
+    let mut candidates: Vec<PathBuf> = vec![PathBuf::from("ollama")];
+    if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
+        candidates.insert(
+            0,
+            PathBuf::from(local_app_data)
+                .join("Programs")
+                .join("Ollama")
+                .join("ollama.exe"),
+        );
+    }
+    for exe in candidates {
+        if exe.is_absolute() && !exe.is_file() {
+            continue;
+        }
+        let mut cmd = Command::new(&exe);
+        cmd.arg("serve")
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null());
+        #[cfg(windows)]
+        cmd.creation_flags(CREATE_NO_WINDOW);
+        if cmd.spawn().is_ok() {
+            return;
         }
     }
 }
@@ -1524,6 +1653,13 @@ pub fn run() {
                 eprintln!("[MAANAV TAURI] Could not register Alt+Space shortcut: {}", err);
             }
 
+            // Silently auto-start Python sidecar & Ollama when launched as a standalone app
+            let sidecar_slot = app.state::<AppState>().spawned_sidecar.clone();
+            std::thread::spawn(move || {
+                maybe_spawn_ollama();
+                maybe_spawn_sidecar(&sidecar_slot);
+            });
+
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -1547,7 +1683,7 @@ pub fn run() {
         .build(tauri::generate_context!())
         .expect("error while building Maanav AI Tauri application");
 
-    app.run(|_app_handle, event| {
+    app.run(|app_handle, event| {
         if let RunEvent::Exit = event {
             let client = reqwest::Client::builder()
                 .connect_timeout(Duration::from_millis(350))
@@ -1560,6 +1696,12 @@ pub fn run() {
                         .send()
                         .await;
                 });
+            }
+            if let Ok(mut guard) = app_handle.state::<AppState>().spawned_sidecar.lock() {
+                if let Some(mut child) = guard.take() {
+                    std::thread::sleep(Duration::from_millis(250));
+                    let _ = child.kill();
+                }
             }
         }
     });
