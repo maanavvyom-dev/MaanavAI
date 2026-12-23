@@ -66,7 +66,7 @@ function loadInitialSettings(): AppSettings {
   return {
     model: "qwen3:4b-instruct",
     temperature: 0.6,
-    ttsEnabled: false,
+    ttsEnabled: true,
     includeScreen: false,
     systemPrompt: "",
   };
@@ -738,7 +738,25 @@ export function App() {
                                 type="button"
                                 onClick={() => {
                                   setOrbState("speaking");
-                                  void ttsSpeak(msg.content);
+                                  if (speakingTimerRef.current) {
+                                    window.clearTimeout(speakingTimerRef.current);
+                                  }
+                                  void ttsSpeak(msg.content)
+                                    .then((started) => {
+                                      if (!started) {
+                                        setOrbState((prev) => (prev === "speaking" ? "idle" : prev));
+                                        showToast("Voice playback did not start.");
+                                        return;
+                                      }
+                                      const estMs = Math.min(20000, Math.max(2400, msg.content.length * 55));
+                                      speakingTimerRef.current = window.setTimeout(() => {
+                                        setOrbState((prev) => (prev === "speaking" ? "idle" : prev));
+                                      }, estMs);
+                                    })
+                                    .catch((err) => {
+                                      setOrbState((prev) => (prev === "speaking" ? "idle" : prev));
+                                      showToast(`TTS error: ${String(err)}`);
+                                    });
                                 }}
                                 title="Speak message"
                                 className="rounded-full p-1.5 text-white/55 transition hover:bg-white/10 hover:text-[#38d1f5] cursor-pointer"

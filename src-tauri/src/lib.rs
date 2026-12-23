@@ -890,7 +890,7 @@ async fn stt_capture(state: State<'_, AppState>) -> Result<SttResult, String> {
     let resp = state
         .http
         .post(format!("{}/stt", SIDECAR_BASE_URL))
-        .timeout(Duration::from_secs(30))
+        .timeout(Duration::from_secs(45))
         .json(&json!({ "timeout_seconds": 6.0, "phrase_time_limit": 12.0 }))
         .send()
         .await

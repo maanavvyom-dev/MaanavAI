@@ -59,6 +59,80 @@ def _read_settings() -> dict[str, Any]:
     return {}
 
 
+_pyaudio_ready = False
+_pyaudio_lock = threading.RLock()
+_cached_mic: tuple[int | None, str] | None = None
+
+
+def _ensure_pyaudio():
+    global _pyaudio_ready
+    with _pyaudio_lock:
+        if not _pyaudio_ready:
+            import pyaudiowpatch
+
+            sys.modules["pyaudio"] = pyaudiowpatch
+            _pyaudio_ready = True
+        return sys.modules["pyaudio"]
+
+
+def _physical_input_devices() -> list[tuple[int, str]]:
+    """List real physical microphones (mirroring app.py), never Stereo Mix or loopbacks."""
+    with _pyaudio_lock:
+        audio = None
+        try:
+            pyaudio_mod = _ensure_pyaudio()
+            audio = pyaudio_mod.PyAudio()
+            devices: list[tuple[int, str]] = []
+            seen: set[str] = set()
+            for index in range(audio.get_device_count()):
+                info = audio.get_device_info_by_index(index)
+                name = str(info.get("name") or f"Microphone {index}")
+                lowered = name.lower()
+                if info.get("maxInputChannels", 0) <= 0 or info.get("isLoopbackDevice", False):
+                    continue
+                if any(term in lowered for term in ("stereo mix", "loopback", "sound mapper", "primary sound")):
+                    continue
+                key = "microphone array" if "microphone array" in lowered else lowered
+                if key in seen:
+                    continue
+                seen.add(key)
+                devices.append((index, name))
+            return devices
+        except Exception as err:
+            print(f"[SIDECAR STT] Microphone discovery error: {err}", flush=True)
+            return []
+        finally:
+            if audio is not None:
+                audio.terminate()
+
+
+def _resolve_microphone(force_refresh: bool = False) -> tuple[int | None, str]:
+    global _cached_mic
+    with _pyaudio_lock:
+        if _cached_mic is not None and not force_refresh:
+            return _cached_mic
+        devices = _physical_input_devices()
+        settings = _read_settings()
+        saved_name = str(settings.get("microphone_name") or "").strip()
+        saved_index = settings.get("microphone_device")
+        chosen: tuple[int | None, str] | None = None
+        if saved_name:
+            for index, name in devices:
+                if name == saved_name or saved_name.lower() in name.lower():
+                    chosen = (index, name)
+                    break
+        if chosen is None and isinstance(saved_index, int):
+            for index, name in devices:
+                if index == saved_index:
+                    chosen = (index, name)
+                    break
+        if chosen is None:
+            built_in = next((item for item in devices if "microphone array" in item[1].lower()), None)
+            chosen = built_in or (devices[0] if devices else (None, "Default microphone"))
+        _cached_mic = chosen
+        return chosen
+
+
 def _local_whisper_path() -> Path | None:
     configured = os.getenv("MAANAV_WHISPER_MODEL", "").strip()
     candidate = Path(configured) if configured else DEFAULT_WHISPER_DIR
@@ -314,6 +388,8 @@ def health() -> dict[str, Any]:
         "stt": {
             "whisper_model_ready": whisper_path is not None and find_spec("faster_whisper") is not None,
             "speech_recognition_ready": find_spec("speech_recognition") is not None,
+            "pyaudio_ready": find_spec("pyaudiowpatch") is not None or find_spec("pyaudio") is not None,
+            "microphone": _cached_mic[1] if _cached_mic else str(_read_settings().get("microphone_name") or "Auto-select"),
         },
         "screen_capture_ready": find_spec("PIL") is not None,
         "default_system_prompt": personality.build_system_prompt("", "natural"),
@@ -629,9 +705,10 @@ def _transcribe_offline(sr_mod, audio) -> str | None:
 @app.post("/stt")
 def speech_to_text(payload: STTRequest) -> dict[str, Any]:
     try:
+        _ensure_pyaudio()
         import speech_recognition as sr
     except ImportError as err:
-        raise HTTPException(status_code=503, detail=f"SpeechRecognition not installed: {err}") from err
+        raise HTTPException(status_code=503, detail=f"SpeechRecognition/PyAudioWPatch not installed: {err}") from err
 
     _stop_all_tts()
     _set_activity("listening")
@@ -640,16 +717,21 @@ def speech_to_text(payload: STTRequest) -> dict[str, Any]:
     def _set_status(msg: str) -> None:
         last_status["msg"] = msg
 
+    mic_index, mic_name = _resolve_microphone()
+    print(f"[SIDECAR STT] Listening on [{mic_index}] {mic_name}", flush=True)
+
     try:
         recognizer = sr.Recognizer()
         recognizer.pause_threshold = 0.8
-        with sr.Microphone() as source:
-            recognizer.adjust_for_ambient_noise(source, duration=0.3)
-            audio = recognizer.listen(
-                source,
-                timeout=payload.timeout_seconds,
-                phrase_time_limit=payload.phrase_time_limit,
-            )
+        recognizer.dynamic_energy_threshold = True
+        with _pyaudio_lock:
+            with sr.Microphone(device_index=mic_index) as source:
+                recognizer.adjust_for_ambient_noise(source, duration=0.35)
+                audio = recognizer.listen(
+                    source,
+                    timeout=payload.timeout_seconds,
+                    phrase_time_limit=payload.phrase_time_limit,
+                )
         offline_only = _env_flag("MAANAV_OFFLINE_VOICE")
         text = recognize_audio(
             audio,
@@ -661,15 +743,20 @@ def speech_to_text(payload: STTRequest) -> dict[str, Any]:
             request_error=sr.RequestError,
             unknown_value_error=sr.UnknownValueError,
         )
+        cleaned = (text or "").strip()
+        print(f"[SIDECAR STT] Result: {cleaned!r} (status={last_status['msg'] or 'ok'})", flush=True)
         return {
-            "text": (text or "").strip(),
-            "status": last_status["msg"] or ("ok" if text else "no_speech"),
+            "text": cleaned,
+            "status": last_status["msg"] or ("ok" if cleaned else "no_speech"),
         }
     except sr.WaitTimeoutError:
+        print("[SIDECAR STT] WaitTimeoutError (no speech detected)", flush=True)
         return {"text": "", "status": "timeout"}
     except sr.UnknownValueError:
+        print("[SIDECAR STT] UnknownValueError (unintelligible audio)", flush=True)
         return {"text": "", "status": "no_speech"}
     except Exception as err:
+        print(f"[SIDECAR STT] Error: {err}", flush=True)
         raise HTTPException(status_code=500, detail=f"Microphone error: {err}") from err
     finally:
         if _get_activity() == "listening":
