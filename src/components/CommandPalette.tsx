@@ -144,6 +144,27 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       },
     ];
 
+    const smartCmds: PaletteCommand[] = [
+      {
+        id: "model-auto",
+        group: "Smart Routing",
+        label: "Auto: Gemini → Ollama (Complexity)",
+        hint: activeModel === "auto" ? "Active" : "Fast",
+        active: activeModel === "auto",
+        icon: <Cpu className="h-4 w-4 text-sky-300" />,
+        run: () => onSelectModel("auto"),
+      },
+      {
+        id: "model-gemini",
+        group: "Smart Routing",
+        label: "Gemini 3.6 Flash (Cloud)",
+        hint: activeModel === "gemini-3.6-flash" ? "Active" : "Cloud",
+        active: activeModel === "gemini-3.6-flash",
+        icon: <Cpu className="h-4 w-4 text-violet-300" />,
+        run: () => onSelectModel("gemini-3.6-flash"),
+      },
+    ];
+
     const modelCmds: PaletteCommand[] = models.map((m) => ({
       id: `model-${m.name}`,
       group: "Ollama Models",
@@ -159,7 +180,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
       run: () => onSelectModel(m.name),
     }));
 
-    return [...base, ...modelCmds];
+    return [...base, ...smartCmds, ...modelCmds];
   }, [
     activeModel,
     includeScreen,

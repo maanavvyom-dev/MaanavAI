@@ -53,7 +53,7 @@ function loadInitialSettings(): AppSettings {
     if (raw) {
       const parsed = JSON.parse(raw) as Partial<AppSettings>;
       return {
-        model: parsed.model || "qwen3:4b-instruct",
+        model: parsed.model || "auto",
         temperature: typeof parsed.temperature === "number" ? parsed.temperature : 0.6,
         ttsEnabled: Boolean(parsed.ttsEnabled),
         includeScreen: Boolean(parsed.includeScreen),
@@ -64,7 +64,7 @@ function loadInitialSettings(): AppSettings {
     // Ignore storage read errors.
   }
   return {
-    model: "qwen3:4b-instruct",
+    model: "auto",
     temperature: 0.6,
     ttsEnabled: true,
     includeScreen: false,
@@ -129,9 +129,14 @@ export function App() {
         setModels(list);
         if (list.length > 0) {
           setSettings((prev) => {
-            if (list.some((m) => m.name === prev.model)) return prev;
-            const nextModel = list[0].name;
-            const next = { ...prev, model: nextModel };
+            if (
+              prev.model === "auto" ||
+              prev.model === h.gemini_model ||
+              list.some((m) => m.name === prev.model)
+            ) {
+              return prev;
+            }
+            const next = { ...prev, model: "auto" };
             try {
               localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(next));
             } catch {
@@ -442,6 +447,11 @@ export function App() {
             ? {
                 ...m,
                 content: m.content || result.reply,
+                model: result.model,
+                provider: result.provider,
+                complexity: result.complexity,
+                routeMs: result.route_ms,
+                fallbackReason: result.fallback_reason,
                 streaming: false,
                 screenAttached: result.screen_attached,
                 memorySavedKey: result.saved_memory_item?.key,
@@ -450,12 +460,11 @@ export function App() {
         ),
       );
 
-      if (result.memory_saved && result.saved_memory_item) {
-        showToast(`Saved memory: ${result.saved_memory_item.key}`);
-        void refreshMemories();
-      }
       if (result.sidecar_online) {
-        void refreshSessions();
+        window.setTimeout(() => {
+          void refreshMemories();
+          void refreshSessions();
+        }, 450);
       }
 
       if (result.tts_started) {
@@ -551,6 +560,26 @@ export function App() {
         {/* Right: caustic health pills + Ctrl+K + Settings */}
         <div className="flex items-center gap-2">
           <div className="hidden items-center gap-2 sm:flex">
+            <span
+              title={
+                health?.gemini_configured
+                  ? `Gemini API ready (${health.gemini_model}) — tried first in Auto mode`
+                  : "GEMINI_API_KEY not set (falling back directly to Ollama)"
+              }
+              className={`lg-specular inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-semibold tracking-wide ${
+                health?.gemini_configured ? "lg-glass-violet" : "lg-glass-frost-light text-white/55"
+              }`}
+            >
+              <span
+                className={`relative z-10 h-1.5 w-1.5 rounded-full ${
+                  health?.gemini_configured
+                    ? "bg-[#e5b3ff] shadow-[0_0_8px_#b94fe6]"
+                    : "bg-white/40"
+                }`}
+              />
+              <span className="relative z-10">Gemini</span>
+            </span>
+
             <span
               title={
                 health?.ollama_online
@@ -666,7 +695,7 @@ export function App() {
                 </span>
                 <span className="relative z-10 text-white/30">·</span>
                 <span className="relative z-10 font-mono text-[10px] text-sky-200/90">
-                  {settings.model}
+                  {settings.model === "auto" ? "auto · gemini → ollama" : settings.model}
                 </span>
               </div>
             </div>
@@ -724,9 +753,46 @@ export function App() {
                           )}
                         </div>
                         {!msg.streaming && !msg.error && msg.content && (
-                          <div className="flex items-center gap-2 px-2 text-[10px] text-white/50">
+                          <div className="flex flex-wrap items-center gap-2 px-2 text-[10px] text-white/50">
                             {msg.model && (
-                              <span className="font-mono font-medium">{msg.model}</span>
+                              <span
+                                title={msg.fallbackReason || undefined}
+                                className="font-mono font-medium"
+                              >
+                                {msg.model}
+                              </span>
+                            )}
+                            {msg.provider && msg.provider !== "ollama-manual" && (
+                              <span
+                                title={msg.fallbackReason || undefined}
+                                className={`rounded-full px-2 py-0.5 text-[9px] font-semibold tracking-wide uppercase ${
+                                  msg.provider === "gemini"
+                                    ? "border border-violet-400/40 bg-violet-500/20 text-violet-200"
+                                    : msg.provider === "local-command"
+                                      ? "border border-emerald-400/40 bg-emerald-500/20 text-emerald-200"
+                                      : msg.provider === "ollama-complex"
+                                        ? "border border-amber-400/40 bg-amber-500/20 text-amber-200"
+                                        : "border border-sky-400/40 bg-sky-500/20 text-sky-200"
+                                }`}
+                              >
+                                {msg.provider === "gemini"
+                                  ? "Gemini"
+                                  : msg.provider === "local-command"
+                                    ? "Local Action"
+                                    : msg.provider === "ollama-complex"
+                                      ? "Complex"
+                                      : "Fast"}
+                              </span>
+                            )}
+                            {typeof msg.routeMs === "number" && (
+                              <span className="font-mono text-white/40">
+                                {msg.routeMs < 10 ? `${msg.routeMs.toFixed(1)}ms` : `${Math.round(msg.routeMs)}ms`}
+                              </span>
+                            )}
+                            {msg.fallbackReason && (
+                              <span className="text-[9px] text-white/40" title={msg.fallbackReason}>
+                                fallback
+                              </span>
                             )}
                             {msg.memorySavedKey && (
                               <span className="lg-glass-emerald inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium text-white">
@@ -881,9 +947,9 @@ export function App() {
                     type="button"
                     onClick={() => setPaletteOpen(true)}
                     className="hidden rounded-full border border-white/12 bg-white/[0.05] px-3 py-1.5 font-mono text-[10px] text-white/70 transition hover:bg-white/[0.12] hover:text-white md:inline cursor-pointer"
-                    title="Switch Ollama model"
+                    title="Switch routing mode or model"
                   >
-                    {settings.model}
+                    {settings.model === "auto" ? "Auto · Smart" : settings.model}
                   </button>
 
                   {isStreaming || orbState === "speaking" ? (

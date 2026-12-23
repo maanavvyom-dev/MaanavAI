@@ -32,8 +32,11 @@ import conversation_history  # noqa: E402
 import memory  # noqa: E402
 import ollama_models  # noqa: E402
 import personality  # noqa: E402
+import router as intent_router  # noqa: E402
 from expressive_tts import GeminiExpressiveTTS  # noqa: E402
 from offline_tts import OfflinePiperTTS  # noqa: E402
+from tools import apps as app_tools  # noqa: E402
+from tools import system as system_tools  # noqa: E402
 from voice_input import recognize_audio  # noqa: E402
 from voice_output import TTSController  # noqa: E402
 from voice_selection import choose_voice  # noqa: E402
@@ -305,6 +308,10 @@ class ScreenCaptureRequest(BaseModel):
 class STTRequest(BaseModel):
     timeout_seconds: float = Field(default=6.0, ge=1.0, le=20.0)
     phrase_time_limit: float = Field(default=12.0, ge=2.0, le=30.0)
+
+
+class CommandRequest(BaseModel):
+    prompt: str
 
 
 # ---------------------------------------------------------------------------
@@ -761,6 +768,156 @@ def speech_to_text(payload: STTRequest) -> dict[str, Any]:
     finally:
         if _get_activity() == "listening":
             _set_activity("idle")
+
+
+# --- Fast safe local desktop commands (reusing router.py & tools/) ----------
+
+_SHORT_SITE_ALIASES = {
+    "yt": "youtube",
+    "you tube": "youtube",
+    "youtube": "youtube",
+    "ggl": "google",
+    "google": "google",
+    "gmail": "gmail",
+    "mail": "gmail",
+    "github": "github",
+    "gh": "github",
+    "chatgpt": "chatgpt",
+    "whatsapp": "whatsapp",
+    "wa": "whatsapp",
+    "stackoverflow": "stackoverflow",
+}
+
+_COMPLEX_BLOCK_WORDS = (
+    "setting", "settings", "configure", "config", "explain", "analyze",
+    "compare", "how to", "how do", "why ", "debug", "error", "code", "python",
+    "rust", "script", " and then ", " and also ", "shutdown", "shut down",
+    "restart", "reboot",
+)
+
+
+@app.post("/command/run")
+def run_local_command(payload: CommandRequest) -> dict[str, Any]:
+    """Execute unambiguous safe local desktop actions in milliseconds.
+
+    Returns handled=False immediately for complex prompts, settings changes,
+    questions, or anything requiring an LLM or user confirmation.
+    """
+    t0 = time.perf_counter()
+    raw = str(payload.prompt or "").strip()
+    if not raw or "?" in raw or len(raw.split()) > 6:
+        return {"handled": False, "elapsed_ms": round((time.perf_counter() - t0) * 1000, 2)}
+
+    low = raw.lower().strip(" .!?,")
+    if any(word in low for word in _COMPLEX_BLOCK_WORDS):
+        return {"handled": False, "elapsed_ms": round((time.perf_counter() - t0) * 1000, 2)}
+
+    # 1) Instant clock/date answers
+    intent = intent_router.classify(low)
+    if intent == "time":
+        from datetime import datetime
+
+        now = datetime.now().astimezone()
+        if "date" in low or "day" in low:
+            reply = now.strftime("Today is %A, %B %d, %Y.").replace(" 0", " ")
+        else:
+            reply = now.strftime("It's %I:%M %p.").lstrip("0").replace(" 0", " ")
+        return {
+            "handled": True,
+            "ok": True,
+            "action": "time",
+            "reply": reply,
+            "elapsed_ms": round((time.perf_counter() - t0) * 1000, 2),
+        }
+
+    # 2) Safe system / media controls
+    if low in {"battery", "check battery", "battery status", "battery level", "battery percent"}:
+        ok, msg = system_tools.get_battery()
+        return {"handled": True, "ok": ok, "action": "battery", "reply": msg, "elapsed_ms": round((time.perf_counter() - t0) * 1000, 2)}
+    if low in {"mute", "mute audio", "mute sound", "mute volume", "mute laptop"}:
+        ok, msg = system_tools.mute()
+        return {"handled": True, "ok": ok, "action": "mute", "reply": msg, "elapsed_ms": round((time.perf_counter() - t0) * 1000, 2)}
+    if low in {"unmute", "unmute audio", "unmute sound", "unmute volume", "unmute laptop"}:
+        ok, msg = system_tools.unmute()
+        return {"handled": True, "ok": ok, "action": "unmute", "reply": msg, "elapsed_ms": round((time.perf_counter() - t0) * 1000, 2)}
+    if low in {"volume up", "increase volume", "turn up volume", "louder"}:
+        ok, msg = system_tools.volume_up()
+        return {"handled": True, "ok": ok, "action": "volume_up", "reply": msg, "elapsed_ms": round((time.perf_counter() - t0) * 1000, 2)}
+    if low in {"volume down", "decrease volume", "turn down volume", "quieter", "lower volume"}:
+        ok, msg = system_tools.volume_down()
+        return {"handled": True, "ok": ok, "action": "volume_down", "reply": msg, "elapsed_ms": round((time.perf_counter() - t0) * 1000, 2)}
+    if low in {"lock pc", "lock my pc", "lock laptop", "lock my laptop", "lock computer"}:
+        ok, msg = system_tools.lock_pc()
+        return {"handled": True, "ok": ok, "action": "lock_pc", "reply": msg, "elapsed_ms": round((time.perf_counter() - t0) * 1000, 2)}
+
+    # 3) Instant websites & apps ("open yt", "open youtube", "open chrome", "open notepad", etc.)
+    target = None
+    for prefix in ("open ", "launch ", "start "):
+        if low.startswith(prefix):
+            target = low[len(prefix):].strip()
+            break
+    if target is None and low in _SHORT_SITE_ALIASES:
+        target = low
+
+    if target:
+        target_clean = re.sub(r"^the\s+", "", target).strip()
+        # Website shortcut first (instant webbrowser.open)
+        site_key = _SHORT_SITE_ALIASES.get(target_clean)
+        if site_key:
+            url = app_tools.resolve_website(site_key)
+            if url:
+                import webbrowser
+
+                webbrowser.open(url)
+                label = "YouTube" if site_key == "youtube" else site_key.title()
+                return {
+                    "handled": True,
+                    "ok": True,
+                    "action": f"open_site:{site_key}",
+                    "reply": f"Opening {label}.",
+                    "elapsed_ms": round((time.perf_counter() - t0) * 1000, 2),
+                }
+
+        # Direct domain like "open reddit.com"
+        if re.fullmatch(r"[a-z0-9-]+(\.[a-z0-9-]+)+", target_clean):
+            url = app_tools.resolve_website(target_clean)
+            if url:
+                import webbrowser
+
+                webbrowser.open(url)
+                return {
+                    "handled": True,
+                    "ok": True,
+                    "action": f"open_url:{target_clean}",
+                    "reply": f"Opening {target_clean}.",
+                    "elapsed_ms": round((time.perf_counter() - t0) * 1000, 2),
+                }
+
+        # Built-in Windows app alias (instant) -> fallback to Start Menu lookup
+        ok, msg = app_tools.open_app(target_clean)
+        if ok:
+            return {
+                "handled": True,
+                "ok": True,
+                "action": f"open_app:{target_clean}",
+                "reply": msg,
+                "elapsed_ms": round((time.perf_counter() - t0) * 1000, 2),
+            }
+        # Only fall back to slower Start Menu lookup when clearly an open command
+        if low.startswith(("open ", "launch ", "start ")):
+            import app_launcher
+
+            ok2, msg2 = app_launcher.launch_app(target_clean)
+            if ok2:
+                return {
+                    "handled": True,
+                    "ok": True,
+                    "action": f"launch_app:{target_clean}",
+                    "reply": msg2,
+                    "elapsed_ms": round((time.perf_counter() - t0) * 1000, 2),
+                }
+
+    return {"handled": False, "elapsed_ms": round((time.perf_counter() - t0) * 1000, 2)}
 
 
 # --- Shutdown endpoint ------------------------------------------------------

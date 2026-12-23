@@ -9,6 +9,10 @@ export interface ChatMessage extends ChatTurn {
   id: string;
   timestamp: string;
   model?: string;
+  provider?: string;
+  complexity?: string;
+  routeMs?: number;
+  fallbackReason?: string | null;
   screenAttached?: boolean;
   attachments?: string[];
   memorySavedKey?: string;
@@ -44,6 +48,8 @@ export interface HealthStatus {
   ollama_model_count: number;
   sidecar_online: boolean;
   sidecar_memory_count: number;
+  gemini_configured: boolean;
+  gemini_model: string;
   tts_backend: string;
   piper_available: boolean;
   whisper_ready: boolean;
@@ -54,6 +60,10 @@ export interface HealthStatus {
 export interface AskResult {
   reply: string;
   model: string;
+  provider: string;
+  complexity: string;
+  route_ms: number;
+  fallback_reason?: string | null;
   memory_used: number;
   memory_saved: boolean;
   saved_memory_item: MemoryItem | null;

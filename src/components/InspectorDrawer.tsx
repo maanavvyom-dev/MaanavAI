@@ -226,26 +226,29 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               {/* Model Selector */}
               <div className="space-y-2">
                 <label className="text-[11px] font-medium uppercase tracking-wider text-white/60">
-                  Ollama Model
+                  Routing / Model
                 </label>
                 <select
                   value={settings.model}
                   onChange={(e) => onUpdateSettings({ model: e.target.value })}
                   className="lg-glass-obsidian w-full rounded-full px-4 py-2.5 text-xs text-white outline-none cursor-pointer"
                 >
-                  {models.length === 0 ? (
-                    <option value={settings.model} className="bg-[#111520]">
-                      {settings.model || "No models found"}
+                  <option value="auto" className="bg-[#111520] text-white">
+                    Auto (Gemini → Ollama by complexity)
+                  </option>
+                  <option value={health?.gemini_model || "gemini-3.6-flash"} className="bg-[#111520] text-white">
+                    {health?.gemini_model || "gemini-3.6-flash"} (Cloud API)
+                  </option>
+                  {models.map((m) => (
+                    <option key={m.name} value={m.name} className="bg-[#111520] text-white">
+                      {m.name}
+                      {m.size > 0 ? ` (${(m.size / 1e9).toFixed(1)} GB)` : ""}
                     </option>
-                  ) : (
-                    models.map((m) => (
-                      <option key={m.name} value={m.name} className="bg-[#111520] text-white">
-                        {m.name}
-                        {m.size > 0 ? ` (${(m.size / 1e9).toFixed(1)} GB)` : ""}
-                      </option>
-                    ))
-                  )}
+                  ))}
                 </select>
+                <p className="px-1 text-[10px] leading-relaxed text-white/45">
+                  Auto executes safe commands locally, tries Gemini first, then falls back to the smallest Ollama model for simple prompts and the largest for complex/settings/vision tasks.
+                </p>
               </div>
 
               {/* Temperature */}
@@ -356,17 +359,12 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                   </button>
                 </div>
                 <div className="grid grid-cols-2 gap-2 text-[11px]">
+                  <StatusRow label="Gemini API" ok={!!health?.gemini_configured} />
                   <StatusRow label="Ollama" ok={!!health?.ollama_online} />
                   <StatusRow label="Sidecar" ok={!!health?.sidecar_online} />
                   <StatusRow label="Piper TTS" ok={!!health?.piper_available} />
                   <StatusRow label="Whisper STT" ok={!!health?.whisper_ready} />
                   <StatusRow label="Screen Grab" ok={!!health?.screen_capture_ready} />
-                  <div className="flex items-center justify-between rounded-full border border-white/10 bg-white/[0.05] px-3 py-1.5 text-white/65">
-                    <span>Models</span>
-                    <span className="font-mono text-white">
-                      {health?.ollama_model_count ?? 0}
-                    </span>
-                  </div>
                 </div>
               </div>
             </div>

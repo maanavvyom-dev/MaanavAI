@@ -5,44 +5,66 @@ use std::sync::{
     atomic::{AtomicBool, Ordering},
     Arc,
 };
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use tauri::ipc::Channel;
 use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, RunEvent, State};
 use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
+use tokio::sync::RwLock;
 
 const OLLAMA_BASE_URL: &str = "http://127.0.0.1:11434";
 const SIDECAR_BASE_URL: &str = "http://127.0.0.1:8008";
+const GEMINI_MODEL: &str = "gemini-3.6-flash";
+const GEMINI_COOLDOWN: Duration = Duration::from_secs(45);
+const MODEL_CACHE_TTL: Duration = Duration::from_secs(30);
 
 const DEFAULT_SYSTEM_PROMPT: &str =
-    "You are Friday (Maanav AI), a capable, warm, emotionally perceptive local desktop AI assistant. \
+    "You are Friday (Maanav AI), a capable, warm, emotionally perceptive desktop AI assistant. \
 Answer the newest user request directly and concisely. Use earlier turns only when helpful. \
 Never invent facts, sources, or completed actions. Be honest about uncertainty. \
 Format code cleanly using fenced Markdown code blocks with language tags.";
 
 struct AppState {
     http: reqwest::Client,
+    gemini_http: reqwest::Client,
     quick_http: reqwest::Client,
     cancel_flag: Arc<AtomicBool>,
+    models_cache: Arc<RwLock<Option<(Instant, Vec<OllamaModelInfo>)>>>,
+    gemini_cooldown_until: Arc<RwLock<Option<Instant>>>,
 }
 
 impl AppState {
     fn new() -> Self {
         let http = reqwest::Client::builder()
-            .connect_timeout(Duration::from_secs(5))
+            .connect_timeout(Duration::from_secs(4))
             .timeout(Duration::from_secs(300))
+            .pool_idle_timeout(Duration::from_secs(90))
+            .tcp_nodelay(true)
             .build()
             .expect("failed to build HTTP client");
+        // Short fail-fast timeout so Gemini outages fall back to Ollama immediately
+        let gemini_http = reqwest::Client::builder()
+            .connect_timeout(Duration::from_millis(2200))
+            .timeout(Duration::from_secs(30))
+            .pool_idle_timeout(Duration::from_secs(90))
+            .tcp_nodelay(true)
+            .build()
+            .expect("failed to build Gemini HTTP client");
         let quick_http = reqwest::Client::builder()
-            .connect_timeout(Duration::from_millis(900))
-            .timeout(Duration::from_millis(2500))
+            .connect_timeout(Duration::from_millis(700))
+            .timeout(Duration::from_millis(2200))
+            .pool_idle_timeout(Duration::from_secs(90))
+            .tcp_nodelay(true)
             .build()
             .expect("failed to build quick HTTP client");
         Self {
             http,
+            gemini_http,
             quick_http,
             cancel_flag: Arc::new(AtomicBool::new(false)),
+            models_cache: Arc::new(RwLock::new(None)),
+            gemini_cooldown_until: Arc::new(RwLock::new(None)),
         }
     }
 }
@@ -56,7 +78,7 @@ pub struct ChatTurn {
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct AttachmentInput {
     pub name: String,
-    pub kind: String, // "image" | "text"
+    pub kind: String,    // "image" | "text"
     pub content: String, // base64 for image, plain text for text file
 }
 
@@ -82,6 +104,8 @@ pub struct HealthStatus {
     pub ollama_model_count: usize,
     pub sidecar_online: bool,
     pub sidecar_memory_count: usize,
+    pub gemini_configured: bool,
+    pub gemini_model: String,
     pub tts_backend: String,
     pub piper_available: bool,
     pub whisper_ready: bool,
@@ -93,6 +117,10 @@ pub struct HealthStatus {
 pub struct AskResult {
     pub reply: String,
     pub model: String,
+    pub provider: String, // "local-command" | "gemini" | "ollama-fast" | "ollama-complex" | "ollama-manual"
+    pub complexity: String, // "command" | "low" | "high"
+    pub route_ms: f64,
+    pub fallback_reason: Option<String>,
     pub memory_used: usize,
     pub memory_saved: bool,
     pub saved_memory_item: Option<MemoryItem>,
@@ -169,6 +197,26 @@ fn toggle_main_window(app: &AppHandle) {
     }
 }
 
+fn env_flag(name: &str) -> bool {
+    matches!(
+        std::env::var(name).unwrap_or_default().trim().to_lowercase().as_str(),
+        "1" | "true" | "yes" | "on"
+    )
+}
+
+fn gemini_api_key() -> Option<String> {
+    if env_flag("MAANAV_OFFLINE_AI") {
+        return None;
+    }
+    let key = std::env::var("GEMINI_API_KEY").unwrap_or_default();
+    let trimmed = key.trim();
+    if trimmed.is_empty() {
+        None
+    } else {
+        Some(trimmed.to_string())
+    }
+}
+
 fn is_vision_unsupported_error(status_code: u16, body: &str) -> bool {
     if status_code != 400 && status_code != 422 && status_code != 500 {
         return false;
@@ -181,10 +229,215 @@ fn is_vision_unsupported_error(status_code: u16, body: &str) -> bool {
         || lower.contains("does not support")
 }
 
-async fn fetch_memory_context(
+/// Zero-overhead check to avoid hitting Python `/command/run` for normal chat/code prompts.
+fn looks_like_local_command(prompt: &str) -> bool {
+    let low = prompt.trim().to_lowercase();
+    if low.is_empty() || low.contains('?') || low.split_whitespace().count() > 6 {
+        return false;
+    }
+    if [
+        "open ", "launch ", "start ", "battery", "mute", "unmute", "volume", "louder", "quieter",
+        "lock pc", "lock my", "lock laptop", "lock computer", "time", "date", "what day",
+    ]
+    .iter()
+    .any(|k| low.starts_with(k) || low.contains(k))
+    {
+        return true;
+    }
+    matches!(
+        low.trim_end_matches(|c: char| ".!,".contains(c)),
+        "yt" | "youtube" | "google" | "gmail" | "github" | "chatgpt" | "whatsapp" | "time" | "date"
+    )
+}
+
+/// Parse parameter count (in billions) from Ollama metadata, model name, or byte size.
+fn estimate_params_billions(model: &OllamaModelInfo) -> f64 {
+    if let Some(ps) = &model.parameter_size {
+        let up = ps.trim().to_uppercase();
+        if let Some(num) = up.strip_suffix('B') {
+            if let Ok(v) = num.trim().parse::<f64>() {
+                return v;
+            }
+        } else if let Some(num) = up.strip_suffix('M') {
+            if let Ok(v) = num.trim().parse::<f64>() {
+                return v / 1000.0;
+            }
+        }
+    }
+    // Fallback: parse patterns like `:4b`, `:9b`, `:3.5b`
+    let low = model.name.to_lowercase();
+    for part in low.split(|c: char| !c.is_alphanumeric() && c != '.') {
+        if let Some(num) = part.strip_suffix('b') {
+            if let Ok(v) = num.parse::<f64>() {
+                if v > 0.1 && v < 1000.0 {
+                    return v;
+                }
+            }
+        }
+    }
+    // Last fallback: file size in GB as rough proxy
+    (model.size as f64) / 1_000_000_000.0
+}
+
+/// Sub-millisecond complexity classifier sorting simple tasks -> smaller model,
+/// complex thinking / settings / coding / vision -> higher parameter model.
+fn classify_complexity(prompt: &str, has_images: bool, attachment_chars: usize) -> (&'static str, bool) {
+    if has_images || attachment_chars > 600 {
+        return ("high", true);
+    }
+    let low = prompt.to_lowercase();
+    let word_count = low.split_whitespace().count();
+
+    const COMPLEX_SIGNALS: &[&str] = &[
+        "setting", "settings", "configure", "config", "registry", "permission",
+        "system", "troubleshoot", "diagnose", "explain", "analyze", "analyse",
+        "compare", "contrast", "architect", "architecture", "design", "refactor",
+        "debug", "error", "traceback", "exception", "compile", "build", "fix",
+        "optimize", "algorithm", "function", "class", "code", "script", "python",
+        "rust", "typescript", "javascript", "react", "sql", "regex", "api",
+        "strategy", "plan", "step by step", "step-by-step", "in detail",
+        "detailed", "difference between", "pros and cons", "why does", "how does",
+        "write a", "create a", "implement", "migrate", "solve", "calculate", "proof",
+    ];
+
+    let mut score: i32 = 0;
+    if word_count >= 20 {
+        score += 3;
+    } else if word_count >= 12 {
+        score += 2;
+    } else if word_count <= 5 {
+        score -= 1;
+    }
+    if low.contains('\n') || low.contains("```") {
+        score += 2;
+    }
+    if COMPLEX_SIGNALS.iter().any(|kw| low.contains(kw)) {
+        score += 3;
+    }
+    if low.starts_with("open ") || low.starts_with("launch ") || low.starts_with("start ") {
+        if !low.contains("setting") && word_count <= 6 {
+            score -= 2;
+        }
+    }
+    if score >= 2 {
+        ("high", true)
+    } else {
+        ("low", false)
+    }
+}
+
+fn select_ollama_model_by_complexity(
+    models: &[OllamaModelInfo],
+    is_complex: bool,
+    has_images: bool,
+) -> String {
+    if models.is_empty() {
+        return if is_complex {
+            "qwen3.5:9b".to_string()
+        } else {
+            "qwen3:4b-instruct".to_string()
+        };
+    }
+
+    let mut sorted: Vec<(&OllamaModelInfo, f64)> = models
+        .iter()
+        .map(|m| (m, estimate_params_billions(m)))
+        .collect();
+    sorted.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
+
+    if has_images {
+        // Prefer larger vision-friendly model families (e.g., qwen3.5 / vl / llava)
+        if let Some((m, _)) = sorted.iter().rev().find(|(m, _)| {
+            let n = m.name.to_lowercase();
+            n.contains("qwen3.5") || n.contains("vl") || n.contains("vision") || n.contains("llava")
+        }) {
+            return m.name.clone();
+        }
+    }
+
+    if is_complex {
+        sorted.last().map(|(m, _)| m.name.clone()).unwrap()
+    } else {
+        sorted.first().map(|(m, _)| m.name.clone()).unwrap()
+    }
+}
+
+async fn get_cached_ollama_models(state: &AppState) -> Vec<OllamaModelInfo> {
+    {
+        let guard = state.models_cache.read().await;
+        if let Some((ts, ref list)) = *guard {
+            if ts.elapsed() < MODEL_CACHE_TTL && !list.is_empty() {
+                return list.clone();
+            }
+        }
+    }
+    if let Ok(fresh) = fetch_ollama_models_uncached(&state.quick_http).await {
+        let mut guard = state.models_cache.write().await;
+        *guard = Some((Instant::now(), fresh.clone()));
+        return fresh;
+    }
+    let guard = state.models_cache.read().await;
+    guard.as_ref().map(|(_, list)| list.clone()).unwrap_or_default()
+}
+
+async fn fetch_ollama_models_uncached(
     client: &reqwest::Client,
-    prompt: &str,
-) -> (String, usize, bool) {
+) -> Result<Vec<OllamaModelInfo>, String> {
+    let url = format!("{}/api/tags", OLLAMA_BASE_URL);
+    let resp = client
+        .get(&url)
+        .send()
+        .await
+        .map_err(|e| format!("Ollama unreachable: {}", e))?;
+
+    if !resp.status().is_success() {
+        return Err(format!("Ollama returned HTTP {}", resp.status()));
+    }
+
+    let val: Value = resp
+        .json()
+        .await
+        .map_err(|e| format!("Invalid Ollama tags response: {}", e))?;
+
+    let mut models = Vec::new();
+    if let Some(arr) = val.get("models").and_then(|v| v.as_array()) {
+        for item in arr {
+            let name = item
+                .get("name")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            if name.is_empty() {
+                continue;
+            }
+            let size = item.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
+            let modified_at = item
+                .get("modified_at")
+                .and_then(|v| v.as_str())
+                .unwrap_or("")
+                .to_string();
+            let details = item.get("details");
+            let family = details
+                .and_then(|d| d.get("family"))
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
+            let parameter_size = details
+                .and_then(|d| d.get("parameter_size"))
+                .and_then(|v| v.as_str())
+                .map(|s| s.to_string());
+            models.push(OllamaModelInfo {
+                name,
+                size,
+                modified_at,
+                family,
+                parameter_size,
+            });
+        }
+    }
+    Ok(models)
+}
+
+async fn fetch_memory_context(client: &reqwest::Client, prompt: &str) -> (String, usize, bool) {
     let url = format!("{}/memory/search", SIDECAR_BASE_URL);
     let resp = client
         .post(&url)
@@ -204,16 +457,39 @@ async fn fetch_memory_context(
                     .and_then(|v| v.as_str())
                     .unwrap_or("")
                     .to_string();
-                let count = val
-                    .get("count")
-                    .and_then(|v| v.as_u64())
-                    .unwrap_or(0) as usize;
+                let count = val.get("count").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
                 return (text, count, true);
             }
             (String::new(), 0, true)
         }
         _ => (String::new(), 0, false),
     }
+}
+
+async fn try_local_command(client: &reqwest::Client, prompt: &str) -> Option<(String, f64)> {
+    if !looks_like_local_command(prompt) {
+        return None;
+    }
+    let resp = client
+        .post(format!("{}/command/run", SIDECAR_BASE_URL))
+        .json(&json!({ "prompt": prompt }))
+        .send()
+        .await
+        .ok()?;
+    if !resp.status().is_success() {
+        return None;
+    }
+    let val: Value = resp.json().await.ok()?;
+    if val.get("handled").and_then(|v| v.as_bool()).unwrap_or(false) {
+        let reply = val
+            .get("reply")
+            .and_then(|v| v.as_str())
+            .unwrap_or("Done.")
+            .to_string();
+        let ms = val.get("elapsed_ms").and_then(|v| v.as_f64()).unwrap_or(0.0);
+        return Some((reply, ms));
+    }
+    None
 }
 
 async fn fetch_screen_capture(client: &reqwest::Client) -> Option<ScreenCaptureResult> {
@@ -251,6 +527,179 @@ async fn post_ollama_chat_stream(
     Ok(resp)
 }
 
+/// Stream directly from Gemini 3.6 Flash via SSE (zero Python hop, fail-fast on outage).
+async fn try_gemini_stream(
+    state: &AppState,
+    api_key: &str,
+    system_prompt: &str,
+    history: &[ChatTurn],
+    augmented_prompt: &str,
+    images: &[(String, String)], // (mime, base64)
+    temperature: f32,
+    on_token: &Channel<String>,
+) -> Result<(String, bool), String> {
+    let url = format!(
+        "https://generativelanguage.googleapis.com/v1beta/models/{}:streamGenerateContent?alt=sse",
+        GEMINI_MODEL
+    );
+
+    let mut contents: Vec<Value> = Vec::new();
+    let start = history.len().saturating_sub(14);
+    for turn in &history[start..] {
+        if turn.content.trim().is_empty() {
+            continue;
+        }
+        let role = if turn.role == "assistant" { "model" } else { "user" };
+        contents.push(json!({
+            "role": role,
+            "parts": [{ "text": turn.content }],
+        }));
+    }
+
+    let mut user_parts: Vec<Value> = vec![json!({ "text": augmented_prompt })];
+    for (mime, b64) in images {
+        user_parts.push(json!({
+            "inlineData": {
+                "mimeType": mime,
+                "data": b64,
+            }
+        }));
+    }
+    contents.push(json!({
+        "role": "user",
+        "parts": user_parts,
+    }));
+
+    let body = json!({
+        "systemInstruction": {
+            "parts": [{ "text": system_prompt }],
+        },
+        "contents": contents,
+        "generationConfig": {
+            "temperature": temperature.clamp(0.0, 2.0),
+        }
+    });
+
+    let resp = state
+        .gemini_http
+        .post(&url)
+        .header("x-goog-api-key", api_key)
+        .json(&body)
+        .send()
+        .await
+        .map_err(|e| {
+            if e.is_timeout() {
+                "Gemini timeout".to_string()
+            } else if e.is_connect() {
+                "No internet / Gemini unreachable".to_string()
+            } else {
+                format!("Gemini unreachable: {}", e)
+            }
+        })?;
+
+    if !resp.status().is_success() {
+        let code = resp.status().as_u16();
+        let _ = resp.text().await;
+        return Err(format!("Gemini HTTP {}", code));
+    }
+
+    let mut byte_stream = resp.bytes_stream();
+    let mut buffer = String::new();
+    let mut full_reply = String::new();
+    let mut cancelled = false;
+
+    while let Some(chunk_res) = byte_stream.next().await {
+        if state.cancel_flag.load(Ordering::SeqCst) {
+            cancelled = true;
+            break;
+        }
+        let chunk = chunk_res.map_err(|e| format!("Gemini stream error: {}", e))?;
+        buffer.push_str(&String::from_utf8_lossy(&chunk));
+
+        while let Some(newline_idx) = buffer.find('\n') {
+            let line = buffer[..newline_idx].trim().to_string();
+            buffer.drain(..=newline_idx);
+            if let Some(json_str) = line.strip_prefix("data:") {
+                let payload_str = json_str.trim();
+                if payload_str.is_empty() || payload_str == "[DONE]" {
+                    continue;
+                }
+                if let Ok(parsed) = serde_json::from_str::<Value>(payload_str) {
+                    if let Some(candidates) = parsed.get("candidates").and_then(|v| v.as_array()) {
+                        for cand in candidates {
+                            if let Some(parts) = cand
+                                .get("content")
+                                .and_then(|c| c.get("parts"))
+                                .and_then(|p| p.as_array())
+                            {
+                                for part in parts {
+                                    if let Some(text) = part.get("text").and_then(|t| t.as_str()) {
+                                        if !text.is_empty() {
+                                            full_reply.push_str(text);
+                                            let _ = on_token.send(text.to_string());
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if !cancelled && full_reply.trim().is_empty() {
+        return Err("Gemini returned empty response".to_string());
+    }
+
+    Ok((full_reply, cancelled))
+}
+
+fn spawn_post_turn_hooks(
+    client: reqwest::Client,
+    prompt: String,
+    full_reply: String,
+    session_id: Option<String>,
+    tts_enabled: bool,
+) {
+    tokio::spawn(async move {
+        let _ = client
+            .post(format!("{}/memory/save", SIDECAR_BASE_URL))
+            .json(&json!({
+                "user_message": prompt,
+                "assistant_reply": full_reply,
+            }))
+            .send()
+            .await;
+
+        if let Some(sid) = session_id.filter(|s| !s.trim().is_empty()) {
+            let _ = client
+                .post(format!(
+                    "{}/sessions/{}/turns",
+                    SIDECAR_BASE_URL,
+                    encode_path_segment(&sid)
+                ))
+                .json(&json!({
+                    "user_text": prompt,
+                    "assistant_text": full_reply,
+                }))
+                .send()
+                .await;
+        }
+
+        if tts_enabled {
+            let _ = client
+                .post(format!("{}/tts", SIDECAR_BASE_URL))
+                .json(&json!({
+                    "text": full_reply,
+                    "blocking": false,
+                }))
+                .send()
+                .await;
+        }
+    });
+}
+
 #[tauri::command]
 async fn cancel_generation(state: State<'_, AppState>) -> Result<(), String> {
     state.cancel_flag.store(true, Ordering::SeqCst);
@@ -271,38 +720,85 @@ async fn ask_maanav(
     session_id: Option<String>,
     attachments: Option<Vec<AttachmentInput>>,
 ) -> Result<AskResult, String> {
+    let t_start = Instant::now();
     let trimmed_prompt = prompt.trim().to_string();
     if trimmed_prompt.is_empty() {
         return Err("Prompt cannot be empty.".to_string());
     }
 
     state.cancel_flag.store(false, Ordering::SeqCst);
+    let requested_model = model.trim().to_string();
+    let is_auto = requested_model.is_empty() || requested_model.eq_ignore_ascii_case("auto");
+    let force_gemini = requested_model.eq_ignore_ascii_case(GEMINI_MODEL)
+        || requested_model.eq_ignore_ascii_case("gemini");
+    let history_vec = history.unwrap_or_default();
+    let temp = temperature.unwrap_or(0.6).clamp(0.0, 2.0);
+    let speak_reply = tts_enabled.unwrap_or(false);
 
-    // 1. Fetch durable memory from Python sidecar (graceful offline fallback)
-    let (memory_text, memory_used, sidecar_online) =
-        fetch_memory_context(&state.quick_http, &trimmed_prompt).await;
-
-    // 2. Optionally capture screen context via Python sidecar
-    let mut images: Vec<String> = Vec::new();
-    let mut screen_summary: Option<String> = None;
-    let mut screen_attached = false;
-
-    if include_screen && sidecar_online {
-        if let Some(cap) = fetch_screen_capture(&state.http).await {
-            screen_summary = Some(cap.summary);
-            images.push(cap.image_base64);
-            screen_attached = true;
+    // 1. Instant local desktop command fast-path (e.g. "open yt", "battery", "mute", "time")
+    if is_auto && !include_screen && attachments.as_ref().map(|a| a.is_empty()).unwrap_or(true) {
+        if let Some((cmd_reply, cmd_ms)) = try_local_command(&state.quick_http, &trimmed_prompt).await
+        {
+            let _ = on_token.send(cmd_reply.clone());
+            spawn_post_turn_hooks(
+                state.quick_http.clone(),
+                trimmed_prompt,
+                cmd_reply.clone(),
+                session_id,
+                speak_reply,
+            );
+            return Ok(AskResult {
+                reply: cmd_reply,
+                model: "local-action".to_string(),
+                provider: "local-command".to_string(),
+                complexity: "command".to_string(),
+                route_ms: cmd_ms.max(t_start.elapsed().as_secs_f64() * 1000.0),
+                fallback_reason: None,
+                memory_used: 0,
+                memory_saved: false,
+                saved_memory_item: None,
+                screen_attached: false,
+                vision_fallback: false,
+                tts_started: speak_reply,
+                sidecar_online: true,
+                cancelled: false,
+            });
         }
     }
 
-    // 3. Process optional file attachments (text snippets + images)
+    // 2. Fetch durable memory & optional screen capture concurrently (zero extra serial wait!)
+    let mem_fut = fetch_memory_context(&state.quick_http, &trimmed_prompt);
+    let screen_fut = async {
+        if include_screen {
+            fetch_screen_capture(&state.http).await
+        } else {
+            None
+        }
+    };
+    let ((memory_text, memory_used, sidecar_online), screen_cap) = tokio::join!(mem_fut, screen_fut);
+
+    let mut ollama_images: Vec<String> = Vec::new();
+    let mut gemini_images: Vec<(String, String)> = Vec::new();
+    let mut screen_summary: Option<String> = None;
+    let mut screen_attached = false;
+
+    if let Some(cap) = screen_cap {
+        screen_summary = Some(cap.summary);
+        ollama_images.push(cap.image_base64.clone());
+        gemini_images.push((cap.mime, cap.image_base64));
+        screen_attached = true;
+    }
+
     let mut augmented_prompt = trimmed_prompt.clone();
+    let mut attachment_chars = 0usize;
     if let Some(items) = attachments {
         for att in items {
             if att.kind == "image" && !att.content.is_empty() {
-                images.push(att.content);
+                ollama_images.push(att.content.clone());
+                gemini_images.push(("image/png".to_string(), att.content));
             } else if att.kind == "text" && !att.content.is_empty() {
                 let snippet: String = att.content.chars().take(16_000).collect();
+                attachment_chars += snippet.len();
                 augmented_prompt.push_str(&format!(
                     "\n\n[Attached file: {}]\n```\n{}\n```",
                     att.name, snippet
@@ -311,41 +807,137 @@ async fn ask_maanav(
         }
     }
 
-    // 4. Assemble Ollama messages with personality + memory context
     let base_sys = system_prompt
         .filter(|s| !s.trim().is_empty())
         .unwrap_or_else(|| DEFAULT_SYSTEM_PROMPT.to_string());
     let full_sys = format!("{}{}", base_sys, memory_text);
 
+    // 3. Try Gemini API first when in Auto or explicit Gemini mode
+    let mut fallback_reason: Option<String> = None;
+    if is_auto || force_gemini {
+        let on_cooldown = if force_gemini {
+            false
+        } else {
+            let guard = state.gemini_cooldown_until.read().await;
+            guard.map(|until| Instant::now() < until).unwrap_or(false)
+        };
+
+        if let Some(api_key) = gemini_api_key() {
+            if !on_cooldown {
+                match try_gemini_stream(
+                    &state,
+                    &api_key,
+                    &full_sys,
+                    &history_vec,
+                    &augmented_prompt,
+                    &gemini_images,
+                    temp,
+                    &on_token,
+                )
+                .await
+                {
+                    Ok((reply, cancelled)) => {
+                        let route_ms = t_start.elapsed().as_secs_f64() * 1000.0;
+                        let complexity = classify_complexity(
+                            &trimmed_prompt,
+                            !gemini_images.is_empty(),
+                            attachment_chars,
+                        )
+                        .0
+                        .to_string();
+                        if !cancelled && !reply.trim().is_empty() {
+                            spawn_post_turn_hooks(
+                                state.quick_http.clone(),
+                                trimmed_prompt,
+                                reply.clone(),
+                                session_id,
+                                speak_reply,
+                            );
+                        }
+                        return Ok(AskResult {
+                            reply,
+                            model: GEMINI_MODEL.to_string(),
+                            provider: "gemini".to_string(),
+                            complexity,
+                            route_ms,
+                            fallback_reason: None,
+                            memory_used,
+                            memory_saved: false,
+                            saved_memory_item: None,
+                            screen_attached,
+                            vision_fallback: false,
+                            tts_started: speak_reply && !cancelled,
+                            sidecar_online,
+                            cancelled,
+                        });
+                    }
+                    Err(err_msg) => {
+                        // Trip 45s circuit breaker so subsequent prompts hit Ollama in <0.1ms
+                        {
+                            let mut guard = state.gemini_cooldown_until.write().await;
+                            *guard = Some(Instant::now() + GEMINI_COOLDOWN);
+                        }
+                        if force_gemini {
+                            return Err(format!("{} (switch to Auto or a local Ollama model)", err_msg));
+                        }
+                        fallback_reason = Some(err_msg);
+                    }
+                }
+            } else {
+                fallback_reason = Some("Gemini cooldown active (fast fallback)".to_string());
+            }
+        } else {
+            if force_gemini {
+                return Err("GEMINI_API_KEY is not configured or MAANAV_OFFLINE_AI=1.".to_string());
+            }
+            fallback_reason = Some("Gemini key unset / offline mode".to_string());
+        }
+    }
+
+    // 4. Route to Ollama sorted by sub-millisecond complexity analysis
+    let (complexity_label, is_complex) =
+        classify_complexity(&trimmed_prompt, !ollama_images.is_empty(), attachment_chars);
+
+    let (chosen_model, provider_label) = if is_auto {
+        let cached_models = get_cached_ollama_models(&state).await;
+        let picked =
+            select_ollama_model_by_complexity(&cached_models, is_complex, !ollama_images.is_empty());
+        let label = if is_complex {
+            "ollama-complex"
+        } else {
+            "ollama-fast"
+        };
+        (picked, label.to_string())
+    } else {
+        (requested_model.clone(), "ollama-manual".to_string())
+    };
+
+    let route_ms = t_start.elapsed().as_secs_f64() * 1000.0;
+
     let mut messages: Vec<Value> = vec![json!({
         "role": "system",
         "content": full_sys,
     })];
-
-    if let Some(turns) = history {
-        let start = turns.len().saturating_sub(14);
-        for turn in &turns[start..] {
-            if (turn.role == "user" || turn.role == "assistant") && !turn.content.trim().is_empty() {
-                messages.push(json!({
-                    "role": turn.role,
-                    "content": turn.content,
-                }));
-            }
+    let start = history_vec.len().saturating_sub(14);
+    for turn in &history_vec[start..] {
+        if (turn.role == "user" || turn.role == "assistant") && !turn.content.trim().is_empty() {
+            messages.push(json!({
+                "role": turn.role,
+                "content": turn.content,
+            }));
         }
     }
-
     let mut user_msg = json!({
         "role": "user",
         "content": augmented_prompt,
     });
-    if !images.is_empty() {
-        user_msg["images"] = json!(images);
+    if !ollama_images.is_empty() {
+        user_msg["images"] = json!(ollama_images);
     }
     messages.push(user_msg);
 
-    let temp = temperature.unwrap_or(0.6).clamp(0.0, 2.0);
     let mut payload = json!({
-        "model": model,
+        "model": chosen_model,
         "messages": messages,
         "stream": true,
         "options": {
@@ -353,11 +945,11 @@ async fn ask_maanav(
         }
     });
 
-    // 5. Stream from Ollama, with smart fallback if model lacks vision capability
+    // 5. Stream from Ollama with automatic text-only fallback for non-vision models
     let mut vision_fallback = false;
     let resp = match post_ollama_chat_stream(&state.http, &payload).await {
         Ok(r) => r,
-        Err((code, body)) if !images.is_empty() && is_vision_unsupported_error(code, &body) => {
+        Err((code, body)) if !ollama_images.is_empty() && is_vision_unsupported_error(code, &body) => {
             vision_fallback = true;
             screen_attached = false;
             if let Some(arr) = payload["messages"].as_array_mut() {
@@ -373,8 +965,8 @@ async fn ask_maanav(
                             obj.insert(
                                 "content".to_string(),
                                 json!(format!(
-                                    "{}\n\n[Note: Screen context was requested ({}) but the active model does not accept image inputs.]",
-                                    existing, summary
+                                    "{}\n\n[Note: Screen context was requested ({}) but `{}` does not accept image inputs.]",
+                                    existing, summary, chosen_model
                                 )),
                             );
                         }
@@ -382,8 +974,8 @@ async fn ask_maanav(
                 }
             }
             let notice = format!(
-                "> *Note: `{}` does not support vision inputs — answering from text context only. Switch to a vision model like `qwen3.5:9b` for screen inspection.*\n\n",
-                model
+                "> *Note: `{}` does not support vision inputs — answering from text context only.*\n\n",
+                chosen_model
             );
             let _ = on_token.send(notice);
             post_ollama_chat_stream(&state.http, &payload)
@@ -445,7 +1037,6 @@ async fn ask_maanav(
         }
     }
 
-    // Flush any remaining partial line
     let trailing = buffer.trim();
     if !cancelled && !trailing.is_empty() {
         if let Ok(parsed) = serde_json::from_str::<Value>(trailing) {
@@ -462,83 +1053,31 @@ async fn ask_maanav(
         }
     }
 
-    // 6. Post-completion sidecar hooks: /memory/save, /sessions/{id}/turns, /tts
-    let mut memory_saved = false;
-    let mut saved_memory_item: Option<MemoryItem> = None;
-    let mut tts_started = false;
-
-    if !cancelled && !full_reply.trim().is_empty() {
-        // Save durable memory candidate if sidecar is online
-        if let Ok(resp) = state
-            .quick_http
-            .post(format!("{}/memory/save", SIDECAR_BASE_URL))
-            .json(&json!({
-                "user_message": trimmed_prompt,
-                "assistant_reply": full_reply,
-            }))
-            .send()
-            .await
-        {
-            if resp.status().is_success() {
-                if let Ok(val) = resp.json::<Value>().await {
-                    memory_saved = val.get("saved").and_then(|v| v.as_bool()).unwrap_or(false);
-                    if memory_saved {
-                        saved_memory_item = val
-                            .get("item")
-                            .cloned()
-                            .and_then(|it| serde_json::from_value::<MemoryItem>(it).ok());
-                    }
-                }
-            }
-        }
-
-        // Persist conversation turn to existing chats.json via sidecar
-        if let Some(sid) = session_id.filter(|s| !s.trim().is_empty()) {
-            let _ = state
-                .quick_http
-                .post(format!(
-                    "{}/sessions/{}/turns",
-                    SIDECAR_BASE_URL,
-                    encode_path_segment(&sid)
-                ))
-                .json(&json!({
-                    "user_text": trimmed_prompt,
-                    "assistant_text": full_reply,
-                }))
-                .send()
-                .await;
-        }
-
-        // Trigger TTS playback when enabled
-        if tts_enabled.unwrap_or(false) {
-            if let Ok(resp) = state
-                .quick_http
-                .post(format!("{}/tts", SIDECAR_BASE_URL))
-                .json(&json!({
-                    "text": full_reply,
-                    "blocking": false,
-                }))
-                .send()
-                .await
-            {
-                if resp.status().is_success() {
-                    if let Ok(val) = resp.json::<Value>().await {
-                        tts_started = val.get("started").and_then(|v| v.as_bool()).unwrap_or(false);
-                    }
-                }
-            }
-        }
+    // 6. Non-blocking post-completion hooks so Output & Stop stay instant
+    let has_reply = !full_reply.trim().is_empty();
+    if !cancelled && has_reply {
+        spawn_post_turn_hooks(
+            state.quick_http.clone(),
+            trimmed_prompt,
+            full_reply.clone(),
+            session_id,
+            speak_reply,
+        );
     }
 
     Ok(AskResult {
         reply: full_reply,
-        model,
+        model: chosen_model,
+        provider: provider_label,
+        complexity: complexity_label.to_string(),
+        route_ms,
+        fallback_reason,
         memory_used,
-        memory_saved,
-        saved_memory_item,
+        memory_saved: false,
+        saved_memory_item: None,
         screen_attached,
         vision_fallback,
-        tts_started,
+        tts_started: speak_reply && !cancelled && has_reply,
         sidecar_online,
         cancelled,
     })
@@ -546,58 +1085,9 @@ async fn ask_maanav(
 
 #[tauri::command]
 async fn list_ollama_models(state: State<'_, AppState>) -> Result<Vec<OllamaModelInfo>, String> {
-    let url = format!("{}/api/tags", OLLAMA_BASE_URL);
-    let resp = state
-        .quick_http
-        .get(&url)
-        .send()
-        .await
-        .map_err(|e| format!("Ollama unreachable: {}", e))?;
-
-    if !resp.status().is_success() {
-        return Err(format!("Ollama returned HTTP {}", resp.status()));
-    }
-
-    let val: Value = resp
-        .json()
-        .await
-        .map_err(|e| format!("Invalid Ollama tags response: {}", e))?;
-
-    let mut models = Vec::new();
-    if let Some(arr) = val.get("models").and_then(|v| v.as_array()) {
-        for item in arr {
-            let name = item
-                .get("name")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            if name.is_empty() {
-                continue;
-            }
-            let size = item.get("size").and_then(|v| v.as_u64()).unwrap_or(0);
-            let modified_at = item
-                .get("modified_at")
-                .and_then(|v| v.as_str())
-                .unwrap_or("")
-                .to_string();
-            let details = item.get("details");
-            let family = details
-                .and_then(|d| d.get("family"))
-                .and_then(|v| v.as_str())
-                .map(|s| s.to_string());
-            let parameter_size = details
-                .and_then(|d| d.get("parameter_size"))
-                .and_then(|v| v.as_str())
-                .map(|s| s.to_string());
-            models.push(OllamaModelInfo {
-                name,
-                size,
-                modified_at,
-                family,
-                parameter_size,
-            });
-        }
-    }
+    let models = fetch_ollama_models_uncached(&state.quick_http).await?;
+    let mut guard = state.models_cache.write().await;
+    *guard = Some((Instant::now(), models.clone()));
     Ok(models)
 }
 
@@ -620,11 +1110,24 @@ async fn check_health(state: State<'_, AppState>) -> Result<HealthStatus, String
         if r.status().is_success() {
             ollama_online = true;
             if let Ok(val) = r.json::<Value>().await {
-                ollama_model_count = val
-                    .get("models")
-                    .and_then(|v| v.as_array())
-                    .map(|a| a.len())
-                    .unwrap_or(0);
+                if let Some(arr) = val.get("models").and_then(|v| v.as_array()) {
+                    ollama_model_count = arr.len();
+                    let mut parsed_models = Vec::new();
+                    for item in arr {
+                        let name = item.get("name").and_then(|v| v.as_str()).unwrap_or("").to_string();
+                        if !name.is_empty() {
+                            parsed_models.push(OllamaModelInfo {
+                                name,
+                                size: item.get("size").and_then(|v| v.as_u64()).unwrap_or(0),
+                                modified_at: item.get("modified_at").and_then(|v| v.as_str()).unwrap_or("").to_string(),
+                                family: item.get("details").and_then(|d| d.get("family")).and_then(|v| v.as_str()).map(String::from),
+                                parameter_size: item.get("details").and_then(|d| d.get("parameter_size")).and_then(|v| v.as_str()).map(String::from),
+                            });
+                        }
+                    }
+                    let mut guard = state.models_cache.write().await;
+                    *guard = Some((Instant::now(), parsed_models));
+                }
             }
         }
     }
@@ -680,6 +1183,8 @@ async fn check_health(state: State<'_, AppState>) -> Result<HealthStatus, String
         ollama_model_count,
         sidecar_online,
         sidecar_memory_count,
+        gemini_configured: gemini_api_key().is_some(),
+        gemini_model: GEMINI_MODEL.to_string(),
         tts_backend,
         piper_available,
         whisper_ready,
@@ -924,7 +1429,6 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
-            // Register system tray icon (Show / Hide / Quit)
             let toggle_item = MenuItem::with_id(app, "toggle", "Show / Hide Maanav AI", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "Quit Maanav AI", true, None::<&str>)?;
             let menu = Menu::with_items(app, &[&toggle_item, &quit_item])?;
@@ -956,7 +1460,6 @@ pub fn run() {
             }
             let _tray = tray_builder.build(app)?;
 
-            // Register global shortcut Alt+Space (graceful fallback if already claimed by OS)
             let shortcut = Shortcut::new(Some(Modifiers::ALT), Code::Space);
             if let Err(err) = app.global_shortcut().register(shortcut) {
                 eprintln!("[MAANAV TAURI] Could not register Alt+Space shortcut: {}", err);
@@ -986,7 +1489,6 @@ pub fn run() {
 
     app.run(|_app_handle, event| {
         if let RunEvent::Exit = event {
-            // Gracefully shut down the Python FastAPI sidecar on Windows exit
             let client = reqwest::Client::builder()
                 .connect_timeout(Duration::from_millis(350))
                 .timeout(Duration::from_millis(800))
