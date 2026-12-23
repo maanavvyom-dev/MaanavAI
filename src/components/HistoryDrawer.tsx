@@ -47,7 +47,7 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
     <>
       {open && (
         <div
-          className="fixed inset-0 z-30 bg-[#b8bec8]/45 backdrop-blur-sm"
+          className="fixed inset-0 z-30 bg-[#04060a]/55 backdrop-blur-sm"
           onClick={onClose}
         />
       )}

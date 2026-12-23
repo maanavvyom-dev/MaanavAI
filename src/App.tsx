@@ -502,11 +502,11 @@ export function App() {
   const hasMessages = messages.length > 0;
 
   return (
-    <div className="lg-canvas relative flex h-screen w-screen flex-col overflow-hidden text-[#111317] select-text">
-      {/* Subtle state-tinted caustic wash floating across the matte studio gray backdrop */}
+    <div className="lg-canvas relative flex h-screen w-screen flex-col overflow-hidden text-[#f2f4f8] select-text">
+      {/* Subtle state-tinted caustic wash floating across the dark obsidian canvas */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 opacity-35 transition-all duration-1000"
+        className="pointer-events-none fixed inset-0 opacity-28 transition-all duration-1000"
         style={{
           background: `radial-gradient(640px circle at 50% ${
             hasMessages ? "14%" : "40%"
@@ -517,11 +517,11 @@ export function App() {
       {/* Soft ambient iridescent corner glows echoing the Liquid Glass kit caustics */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed -bottom-24 left-8 h-72 w-72 rounded-full bg-[#1ea4db]/15 blur-3xl"
+        className="pointer-events-none fixed -bottom-24 left-8 h-80 w-80 rounded-full bg-[#1ea4db]/18 blur-3xl"
       />
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed -bottom-24 right-8 h-72 w-72 rounded-full bg-[#e0288d]/14 blur-3xl"
+        className="pointer-events-none fixed -bottom-24 right-8 h-80 w-80 rounded-full bg-[#e0288d]/16 blur-3xl"
       />
 
       {/* Minimal Top Bar */}
@@ -536,13 +536,13 @@ export function App() {
             <History className="relative z-10 h-4 w-4 text-white" />
           </button>
           <div className="flex items-baseline gap-2">
-            <span className="text-sm font-bold tracking-[0.14em] text-[#111317] uppercase">
+            <span className="text-sm font-bold tracking-[0.14em] text-[#f4f6fb] uppercase">
               Maanav
-              <span className="bg-gradient-to-r from-[#1ea4db] via-[#8c3fd9] to-[#e0288d] bg-clip-text text-transparent">
+              <span className="bg-gradient-to-r from-[#38d1f5] via-[#b94fe6] to-[#f2993a] bg-clip-text text-transparent">
                 .AI
               </span>
             </span>
-            <span className="hidden text-[10px] font-medium tracking-[0.18em] text-[#4e5563] uppercase sm:inline">
+            <span className="hidden text-[10px] font-medium tracking-[0.18em] text-white/45 uppercase sm:inline">
               Liquid Glass
             </span>
           </div>
@@ -558,7 +558,7 @@ export function App() {
                   : "Ollama offline (127.0.0.1:11434)"
               }
               className={`lg-specular inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-semibold tracking-wide ${
-                health?.ollama_online ? "lg-glass-emerald" : "lg-glass-frost-light text-[#4e5563]"
+                health?.ollama_online ? "lg-glass-emerald" : "lg-glass-frost-light text-white/55"
               }`}
             >
               <span
@@ -578,7 +578,7 @@ export function App() {
                   : "Python sidecar offline (127.0.0.1:8008)"
               }
               className={`lg-specular inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-semibold tracking-wide ${
-                health?.sidecar_online ? "lg-glass-cyan" : "lg-glass-frost-light text-[#4e5563]"
+                health?.sidecar_online ? "lg-glass-cyan" : "lg-glass-frost-light text-white/55"
               }`}
             >
               <span
@@ -630,16 +630,16 @@ export function App() {
                 else void handleStartVoice();
               }}
             />
-            <h1 className="mt-7 text-center text-3xl font-semibold tracking-tight text-[#111317]">
+            <h1 className="mt-7 text-center text-3xl font-semibold tracking-tight text-white">
               How can I help?
             </h1>
-            <p className="mt-2.5 max-w-md text-center text-xs leading-relaxed text-[#454b57]">
+            <p className="mt-2.5 max-w-md text-center text-xs leading-relaxed text-white/55">
               Press{" "}
-              <kbd className="rounded-full border border-white/80 bg-white/60 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#111317] shadow-sm">
+              <kbd className="rounded-full border border-white/15 bg-white/[0.08] px-2 py-0.5 font-mono text-[10px] font-semibold text-white/90 shadow-sm">
                 Ctrl+K
               </kbd>{" "}
               for models &amp; commands, or{" "}
-              <kbd className="rounded-full border border-white/80 bg-white/60 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#111317] shadow-sm">
+              <kbd className="rounded-full border border-white/15 bg-white/[0.08] px-2 py-0.5 font-mono text-[10px] font-semibold text-white/90 shadow-sm">
                 Alt+Space
               </kbd>{" "}
               to toggle window.
@@ -724,7 +724,7 @@ export function App() {
                           )}
                         </div>
                         {!msg.streaming && !msg.error && msg.content && (
-                          <div className="flex items-center gap-2 px-2 text-[10px] text-[#454b57]">
+                          <div className="flex items-center gap-2 px-2 text-[10px] text-white/50">
                             {msg.model && (
                               <span className="font-mono font-medium">{msg.model}</span>
                             )}
@@ -741,7 +741,7 @@ export function App() {
                                   void ttsSpeak(msg.content);
                                 }}
                                 title="Speak message"
-                                className="rounded-full p-1.5 text-[#373d47] transition hover:bg-white/60 hover:text-[#1ea4db] cursor-pointer"
+                                className="rounded-full p-1.5 text-white/55 transition hover:bg-white/10 hover:text-[#38d1f5] cursor-pointer"
                               >
                                 <Volume2 className="h-3.5 w-3.5" />
                               </button>
@@ -759,7 +759,7 @@ export function App() {
         )}
 
         {/* Floating Liquid Glass Input Pill */}
-        <div className="pointer-events-none fixed right-0 bottom-0 left-0 z-20 bg-gradient-to-t from-[#c9cdd5]/95 via-[#d2d5dc]/70 to-transparent px-4 pt-8 pb-5 md:px-6">
+        <div className="pointer-events-none fixed right-0 bottom-0 left-0 z-20 bg-gradient-to-t from-[#05070b]/95 via-[#090b10]/70 to-transparent px-4 pt-8 pb-5 md:px-6">
           <div className="pointer-events-auto mx-auto max-w-3xl">
             {/* Attached files chips */}
             {attachments.length > 0 && (

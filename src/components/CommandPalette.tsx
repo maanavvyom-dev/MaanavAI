@@ -216,7 +216,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-[#b8bec8]/55 pt-[13vh] backdrop-blur-md"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-[#04060a]/65 pt-[13vh] backdrop-blur-md"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}

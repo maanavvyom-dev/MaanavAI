@@ -1,13 +1,13 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: light;
-  /* Liquid Glass UI Kit — Studio Palette */
-  --lg-canvas-hi: #e4e7ec;
-  --lg-canvas-mid: #d4d7dc;
-  --lg-canvas-lo: #bcc1ca;
-  --lg-ink: #111317;
-  --lg-ink-muted: #454b57;
+  color-scheme: dark;
+  /* Liquid Glass UI Kit — Dark Obsidian Studio Palette */
+  --lg-canvas-hi: #171b24;
+  --lg-canvas-mid: #0b0d13;
+  --lg-canvas-lo: #050609;
+  --lg-ink: #f2f4f8;
+  --lg-ink-muted: #9aa3b2;
 
   /* Smoked Obsidian & Crystal Cores */
   --lg-obsidian-0: #090b0e;
@@ -58,12 +58,12 @@ body,
   font-family: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
 }
 
-/* Matte studio gray canvas with soft sculpted lighting */
+/* Matte dark obsidian studio canvas with soft sculpted keylight */
 .lg-canvas {
   background:
-    radial-gradient(920px 620px at 18% 8%, rgba(255, 255, 255, 0.72), transparent 62%),
-    radial-gradient(760px 560px at 84% 92%, rgba(162, 168, 179, 0.42), transparent 65%),
-    linear-gradient(155deg, #dfe2e7 0%, #d4d7dc 48%, #c7cbd3 100%);
+    radial-gradient(960px 640px at 22% 8%, rgba(56, 78, 122, 0.24), transparent 62%),
+    radial-gradient(780px 580px at 82% 88%, rgba(107, 47, 120, 0.2), transparent 65%),
+    linear-gradient(155deg, #131620 0%, #0a0c12 52%, #050609 100%);
 }
 
 /* Custom subtle scrollbars */
@@ -75,11 +75,11 @@ body,
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: rgba(20, 24, 32, 0.22);
+  background: rgba(255, 255, 255, 0.16);
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(20, 24, 32, 0.36);
+  background: rgba(255, 255, 255, 0.3);
 }
 
 .lg-dark-scroll::-webkit-scrollbar-thumb {
@@ -127,13 +127,13 @@ body,
   color: #f4f6fa;
   border: 1.5px solid transparent;
   background:
-    linear-gradient(165deg, rgba(16, 19, 26, 0.94) 0%, rgba(8, 10, 14, 0.96) 100%) padding-box,
-    linear-gradient(125deg, #3b4d8f 0%, #c6d0e4 24%, #1f2430 52%, #a63d78 82%, #6d3b9e 100%) border-box;
+    linear-gradient(165deg, rgba(24, 29, 40, 0.88) 0%, rgba(10, 12, 18, 0.94) 100%) padding-box,
+    linear-gradient(125deg, #5670c2 0%, rgba(235, 241, 255, 0.78) 24%, #252b38 52%, #c95294 82%, #8e54c9 100%) border-box;
   box-shadow:
-    0 12px 26px -10px rgba(9, 11, 14, 0.56),
-    0 6px 18px -8px rgba(109, 59, 158, 0.42),
-    inset 0 0 18px rgba(109, 59, 158, 0.22);
-  backdrop-filter: blur(22px) saturate(165%);
+    0 14px 30px -10px rgba(0, 0, 0, 0.78),
+    0 6px 20px -6px rgba(139, 77, 204, 0.45),
+    inset 0 0 20px rgba(139, 77, 204, 0.22);
+  backdrop-filter: blur(22px) saturate(170%);
 }
 
 /* 2. Secondary — Fuchsia -> Coral -> Amber Jewel Glass */
@@ -141,15 +141,15 @@ body,
   color: #ffffff;
   border: 1.5px solid transparent;
   background:
-    linear-gradient(108deg, rgba(132, 22, 82, 0.86) 0%, rgba(74, 24, 34, 0.88) 48%, rgba(128, 66, 18, 0.86) 100%) padding-box,
-    linear-gradient(105deg, #ff7bc8 0%, #e0288d 28%, #d94a48 56%, #f2993a 84%, #ffe0a3 100%) border-box;
+    linear-gradient(108deg, rgba(138, 24, 86, 0.84) 0%, rgba(72, 22, 34, 0.88) 48%, rgba(132, 68, 18, 0.84) 100%) padding-box,
+    linear-gradient(105deg, #ff85cd 0%, #e0288d 28%, #d94a48 56%, #f2993a 84%, #ffe5b3 100%) border-box;
   box-shadow:
-    0 14px 30px -10px rgba(224, 40, 141, 0.52),
-    0 12px 24px -10px rgba(242, 153, 58, 0.46),
-    0 5px 12px -4px rgba(10, 12, 16, 0.4),
-    inset 0 0 22px rgba(224, 40, 141, 0.34),
-    inset 0 -8px 18px rgba(242, 153, 58, 0.32);
-  backdrop-filter: blur(22px) saturate(180%);
+    0 14px 34px -8px rgba(224, 40, 141, 0.52),
+    0 12px 28px -8px rgba(242, 153, 58, 0.42),
+    0 6px 16px -4px rgba(0, 0, 0, 0.72),
+    inset 0 0 24px rgba(224, 40, 141, 0.34),
+    inset 0 -8px 18px rgba(242, 153, 58, 0.3);
+  backdrop-filter: blur(22px) saturate(185%);
 }
 
 /* 3. Icon Button — Deep Navy + Cobalt/Electric Cyan Glass */
@@ -157,40 +157,40 @@ body,
   color: #f4f9ff;
   border: 1.5px solid transparent;
   background:
-    linear-gradient(135deg, rgba(8, 28, 54, 0.9) 0%, rgba(11, 58, 92, 0.88) 58%, rgba(10, 36, 62, 0.92) 100%) padding-box,
-    linear-gradient(120deg, #9beaff 0%, #38d1f5 28%, #1ea4db 58%, #0e4d7a 86%, #7be2ff 100%) border-box;
+    linear-gradient(135deg, rgba(9, 30, 58, 0.88) 0%, rgba(12, 62, 98, 0.86) 58%, rgba(10, 38, 66, 0.92) 100%) padding-box,
+    linear-gradient(120deg, #b0efff 0%, #38d1f5 28%, #1ea4db 58%, #0e4d7a 86%, #88e6ff 100%) border-box;
   box-shadow:
-    0 14px 28px -10px rgba(30, 164, 219, 0.58),
-    0 6px 14px -5px rgba(8, 27, 51, 0.48),
-    inset 0 0 18px rgba(56, 209, 245, 0.28),
-    inset 0 -6px 14px rgba(30, 164, 219, 0.28);
-  backdrop-filter: blur(22px) saturate(175%);
+    0 14px 32px -8px rgba(30, 164, 219, 0.54),
+    0 6px 18px -5px rgba(0, 0, 0, 0.72),
+    inset 0 0 20px rgba(56, 209, 245, 0.28),
+    inset 0 -6px 14px rgba(30, 164, 219, 0.26);
+  backdrop-filter: blur(22px) saturate(180%);
 }
 
-/* 4. Text Field — Frosted Smoked Crystal Gray */
+/* 4. Text Field — Frosted Smoked Crystal Dark Glass */
 .lg-glass-crystal {
   color: #f5f7fb;
   border: 1.5px solid transparent;
   background:
-    linear-gradient(155deg, rgba(75, 79, 87, 0.86) 0%, rgba(45, 48, 56, 0.92) 100%) padding-box,
-    linear-gradient(135deg, rgba(255, 255, 255, 0.92) 0%, rgba(155, 162, 174, 0.55) 45%, rgba(228, 232, 239, 0.85) 100%) border-box;
+    linear-gradient(155deg, rgba(56, 62, 74, 0.68) 0%, rgba(24, 28, 36, 0.86) 100%) padding-box,
+    linear-gradient(135deg, rgba(255, 255, 255, 0.72) 0%, rgba(155, 164, 182, 0.3) 45%, rgba(220, 228, 242, 0.58) 100%) border-box;
   box-shadow:
-    0 12px 24px -10px rgba(17, 19, 23, 0.36),
-    inset 0 1px 2px rgba(255, 255, 255, 0.26),
-    inset 0 -2px 8px rgba(255, 255, 255, 0.08);
-  backdrop-filter: blur(22px) saturate(135%);
+    0 12px 28px -10px rgba(0, 0, 0, 0.72),
+    inset 0 1px 2px rgba(255, 255, 255, 0.22),
+    inset 0 -2px 8px rgba(255, 255, 255, 0.06);
+  backdrop-filter: blur(22px) saturate(140%);
 }
 
-/* Light frosted crystal pill for subtle header controls on gray studio */
+/* Subtle smoked glass pill for inactive status indicators on dark canvas */
 .lg-glass-frost-light {
-  color: #161920;
-  border: 1.25px solid rgba(255, 255, 255, 0.78);
-  background: linear-gradient(160deg, rgba(255, 255, 255, 0.62) 0%, rgba(224, 228, 235, 0.44) 100%);
+  color: #a9b2c2;
+  border: 1.25px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.08) 0%, rgba(255, 255, 255, 0.03) 100%);
   box-shadow:
-    0 10px 22px -12px rgba(17, 19, 23, 0.28),
-    inset 0 1px 1px rgba(255, 255, 255, 0.92),
-    inset 0 -1px 2px rgba(145, 152, 165, 0.22);
-  backdrop-filter: blur(18px) saturate(150%);
+    0 10px 22px -12px rgba(0, 0, 0, 0.7),
+    inset 0 1px 1px rgba(255, 255, 255, 0.18),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(18px) saturate(140%);
 }
 
 /* 5. Select — Gold-Olive -> Emerald -> Mint-Teal Glass */
@@ -228,14 +228,14 @@ body,
   color: #f2f4f8;
   border: 1.5px solid transparent;
   background:
-    linear-gradient(160deg, rgba(20, 24, 32, 0.93) 0%, rgba(9, 12, 17, 0.95) 100%) padding-box,
-    linear-gradient(132deg, #86b1cc 0%, #4a6b82 28%, #1e242f 56%, #6e5644 82%, #c9a78e 100%) border-box;
+    linear-gradient(160deg, rgba(22, 26, 35, 0.86) 0%, rgba(10, 13, 19, 0.92) 100%) padding-box,
+    linear-gradient(132deg, #8ec0dc 0%, #4a6b82 28%, #222936 56%, #8c6d56 82%, #d8b59b 100%) border-box;
   box-shadow:
-    0 20px 44px -16px rgba(9, 12, 17, 0.56),
-    0 8px 20px -12px rgba(74, 107, 130, 0.38),
-    inset 0 1px 1px rgba(255, 255, 255, 0.24),
+    0 22px 48px -14px rgba(0, 0, 0, 0.8),
+    0 8px 22px -10px rgba(74, 107, 130, 0.36),
+    inset 0 1px 1px rgba(255, 255, 255, 0.22),
     inset 0 0 28px rgba(74, 107, 130, 0.14);
-  backdrop-filter: blur(28px) saturate(160%);
+  backdrop-filter: blur(28px) saturate(165%);
 }
 
 /* 8. Pro Plan Card — Midnight Cobalt -> Plum-Magenta Rim */
@@ -243,14 +243,15 @@ body,
   color: #f4f6fb;
   border: 1.5px solid transparent;
   background:
-    linear-gradient(128deg, rgba(16, 35, 66, 0.93) 0%, rgba(18, 20, 32, 0.95) 48%, rgba(68, 26, 72, 0.93) 100%) padding-box,
-    linear-gradient(122deg, #7cd7ff 0%, #1f4a7d 30%, #6b2f78 68%, #f095cd 100%) border-box;
+    linear-gradient(128deg, rgba(16, 35, 66, 0.9) 0%, rgba(15, 17, 27, 0.94) 48%, rgba(68, 26, 72, 0.9) 100%) padding-box,
+    linear-gradient(122deg, #86dcff 0%, #2660a3 30%, #863c96 68%, #f8a2d5 100%) border-box;
   box-shadow:
-    0 24px 52px -18px rgba(16, 35, 66, 0.58),
-    0 18px 38px -18px rgba(168, 59, 122, 0.5),
-    inset 0 1px 1px rgba(255, 255, 255, 0.28),
+    0 26px 56px -14px rgba(0, 0, 0, 0.85),
+    0 18px 40px -14px rgba(168, 59, 122, 0.45),
+    0 12px 32px -14px rgba(31, 100, 173, 0.38),
+    inset 0 1px 1px rgba(255, 255, 255, 0.26),
     inset 0 0 32px rgba(168, 59, 122, 0.18);
-  backdrop-filter: blur(30px) saturate(175%);
+  backdrop-filter: blur(30px) saturate(180%);
 }
 
 /* Floating Composer — Smoked Obsidian with Multi-Chromatic Lens Edge */
@@ -258,14 +259,14 @@ body,
   color: #f4f6fa;
   border: 1.5px solid transparent;
   background:
-    linear-gradient(168deg, rgba(19, 23, 31, 0.93) 0%, rgba(9, 11, 15, 0.96) 100%) padding-box,
-    linear-gradient(108deg, rgba(56, 209, 245, 0.72) 0%, rgba(255, 255, 255, 0.78) 28%, rgba(140, 63, 217, 0.62) 62%, rgba(242, 153, 58, 0.68) 100%) border-box;
+    linear-gradient(168deg, rgba(22, 26, 36, 0.88) 0%, rgba(10, 12, 18, 0.94) 100%) padding-box,
+    linear-gradient(108deg, rgba(56, 209, 245, 0.78) 0%, rgba(255, 255, 255, 0.65) 28%, rgba(168, 85, 247, 0.68) 62%, rgba(242, 153, 58, 0.72) 100%) border-box;
   box-shadow:
-    0 24px 50px -16px rgba(9, 11, 14, 0.58),
-    0 10px 30px -14px rgba(30, 164, 219, 0.3),
-    0 10px 30px -14px rgba(140, 63, 217, 0.28),
-    inset 0 1px 1.5px rgba(255, 255, 255, 0.36);
-  backdrop-filter: blur(28px) saturate(170%);
+    0 24px 54px -14px rgba(0, 0, 0, 0.85),
+    0 10px 32px -12px rgba(30, 164, 219, 0.34),
+    0 10px 32px -12px rgba(140, 63, 217, 0.32),
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.32);
+  backdrop-filter: blur(28px) saturate(175%);
 }
 
 .lg-composer:focus-within {

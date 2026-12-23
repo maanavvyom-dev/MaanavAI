@@ -210,7 +210,7 @@ export const Orb: React.FC<OrbProps> = ({
           {isHero && (
             <div
               aria-hidden="true"
-              className={`absolute inset-1 rounded-full border border-white/55 opacity-60 ${
+              className={`absolute inset-1 rounded-full border border-white/25 opacity-65 ${
                 state === "thinking" ? "orb-ring-ccw-fast" : "orb-ring-ccw"
               }`}
               style={{ borderTopColor: "transparent", borderLeftColor: cfg.secondary }}
