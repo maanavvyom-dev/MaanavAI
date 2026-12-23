@@ -108,10 +108,31 @@ export interface SttResult {
   status: string;
 }
 
+export interface VoiceOption {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export interface VoiceGroup {
+  available: boolean;
+  voices: VoiceOption[];
+}
+
+export interface TTSVoicesCatalog {
+  gemini: VoiceGroup;
+  piper: VoiceGroup;
+  pyttsx3: VoiceGroup;
+}
+
+export type TTSBackendMode = "auto" | "gemini" | "piper" | "pyttsx3";
+
 export interface AppSettings {
   model: string;
   temperature: number;
   ttsEnabled: boolean;
+  ttsBackend: TTSBackendMode;
+  ttsVoice: string;
   includeScreen: boolean;
   systemPrompt: string;
 }

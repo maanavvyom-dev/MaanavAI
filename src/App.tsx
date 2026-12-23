@@ -10,6 +10,7 @@ import {
   SlidersHorizontal,
   Square,
   Volume2,
+  VolumeX,
   X,
 } from "lucide-react";
 import { Orb, ORB_CONFIG } from "./components/Orb";
@@ -33,6 +34,7 @@ import {
   sttCapture,
   ttsSpeak,
   ttsStop,
+  ttsVoices,
 } from "./lib/ipc";
 import type {
   AppSettings,
@@ -43,6 +45,7 @@ import type {
   OllamaModelInfo,
   OrbState,
   SessionSummary,
+  TTSVoicesCatalog,
 } from "./types";
 
 const SETTINGS_STORAGE_KEY = "maanav.settings.v2";
@@ -56,6 +59,8 @@ function loadInitialSettings(): AppSettings {
         model: parsed.model || "auto",
         temperature: typeof parsed.temperature === "number" ? parsed.temperature : 0.6,
         ttsEnabled: Boolean(parsed.ttsEnabled),
+        ttsBackend: parsed.ttsBackend || "auto",
+        ttsVoice: parsed.ttsVoice || "Kore",
         includeScreen: Boolean(parsed.includeScreen),
         systemPrompt: parsed.systemPrompt || "",
       };
@@ -67,6 +72,8 @@ function loadInitialSettings(): AppSettings {
     model: "auto",
     temperature: 0.6,
     ttsEnabled: true,
+    ttsBackend: "auto",
+    ttsVoice: "Kore",
     includeScreen: false,
     systemPrompt: "",
   };
@@ -85,6 +92,7 @@ export function App() {
 
   const [settings, setSettings] = useState<AppSettings>(loadInitialSettings);
   const [models, setModels] = useState<OllamaModelInfo[]>([]);
+  const [voicesCatalog, setVoicesCatalog] = useState<TTSVoicesCatalog | null>(null);
   const [health, setHealth] = useState<HealthStatus | null>(null);
   const [memories, setMemories] = useState<MemoryItem[]>([]);
   const [sessions, setSessions] = useState<SessionSummary[]>([]);
@@ -147,15 +155,17 @@ export function App() {
         }
       }
       if (h.sidecar_online) {
-        const [memData, sessData] = await Promise.allSettled([
+        const [memData, sessData, voiceData] = await Promise.allSettled([
           memoryList(),
           sessionsList(),
+          ttsVoices(),
         ]);
         if (memData.status === "fulfilled") setMemories(memData.value);
         if (sessData.status === "fulfilled") {
           setSessions(sessData.value.sessions);
           setActiveSessionId((prev) => prev || sessData.value.active_id || null);
         }
+        if (voiceData.status === "fulfilled") setVoicesCatalog(voiceData.value);
       }
     } catch (err) {
       console.error("[Maanav] Health check failed:", err);
@@ -376,6 +386,36 @@ export function App() {
     [activeSessionId, refreshSessions, showToast],
   );
 
+  const handleSpeakPreview = useCallback(
+    (text: string) => {
+      if (!health?.sidecar_online) {
+        showToast("Python sidecar offline — start it to play voice.");
+        return;
+      }
+      setOrbState("speaking");
+      if (speakingTimerRef.current) {
+        window.clearTimeout(speakingTimerRef.current);
+      }
+      void ttsSpeak(text, settings.ttsBackend, settings.ttsVoice)
+        .then((started) => {
+          if (!started) {
+            setOrbState((prev) => (prev === "speaking" ? "idle" : prev));
+            showToast("Voice playback did not start.");
+            return;
+          }
+          const estMs = Math.min(20000, Math.max(2400, text.length * 55));
+          speakingTimerRef.current = window.setTimeout(() => {
+            setOrbState((prev) => (prev === "speaking" ? "idle" : prev));
+          }, estMs);
+        })
+        .catch((err) => {
+          setOrbState((prev) => (prev === "speaking" ? "idle" : prev));
+          showToast(`TTS error: ${String(err)}`);
+        });
+    },
+    [health?.sidecar_online, settings.ttsBackend, settings.ttsVoice, showToast],
+  );
+
   const handleSend = useCallback(async () => {
     const prompt = input.trim();
     if (!prompt || isStreaming) return;
@@ -430,6 +470,8 @@ export function App() {
         temperature: settings.temperature,
         systemPrompt: settings.systemPrompt,
         ttsEnabled: settings.ttsEnabled,
+        ttsBackend: settings.ttsBackend,
+        ttsVoice: settings.ttsVoice,
         sessionId: targetSessionId,
         attachments: currentAttachments,
         onToken: (token) => {
@@ -802,28 +844,7 @@ export function App() {
                             {health?.sidecar_online && (
                               <button
                                 type="button"
-                                onClick={() => {
-                                  setOrbState("speaking");
-                                  if (speakingTimerRef.current) {
-                                    window.clearTimeout(speakingTimerRef.current);
-                                  }
-                                  void ttsSpeak(msg.content)
-                                    .then((started) => {
-                                      if (!started) {
-                                        setOrbState((prev) => (prev === "speaking" ? "idle" : prev));
-                                        showToast("Voice playback did not start.");
-                                        return;
-                                      }
-                                      const estMs = Math.min(20000, Math.max(2400, msg.content.length * 55));
-                                      speakingTimerRef.current = window.setTimeout(() => {
-                                        setOrbState((prev) => (prev === "speaking" ? "idle" : prev));
-                                      }, estMs);
-                                    })
-                                    .catch((err) => {
-                                      setOrbState((prev) => (prev === "speaking" ? "idle" : prev));
-                                      showToast(`TTS error: ${String(err)}`);
-                                    });
-                                }}
+                                onClick={() => handleSpeakPreview(msg.content)}
                                 title="Speak message"
                                 className="rounded-full p-1.5 text-white/55 transition hover:bg-white/10 hover:text-[#38d1f5] cursor-pointer"
                               >
@@ -925,6 +946,39 @@ export function App() {
 
                   <button
                     type="button"
+                    onClick={() => {
+                      const next = !settings.ttsEnabled;
+                      updateSettings({ ttsEnabled: next });
+                      if (!next) void stopSpeechAndRestoreIdle();
+                      showToast(
+                        next
+                          ? `Voice output ON (${settings.ttsVoice || settings.ttsBackend})`
+                          : "Voice output muted",
+                      );
+                    }}
+                    title={
+                      settings.ttsEnabled
+                        ? `Auto-speak ON (${settings.ttsVoice || settings.ttsBackend}) — click to mute`
+                        : "Auto-speak OFF — click to enable"
+                    }
+                    className={`lg-specular inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium transition hover:brightness-110 cursor-pointer ${
+                      settings.ttsEnabled
+                        ? "lg-glass-emerald"
+                        : "border border-white/15 bg-white/[0.06] text-white/70 hover:text-white"
+                    }`}
+                  >
+                    {settings.ttsEnabled ? (
+                      <Volume2 className="relative z-10 h-3.5 w-3.5" />
+                    ) : (
+                      <VolumeX className="relative z-10 h-3.5 w-3.5" />
+                    )}
+                    <span className="relative z-10 hidden sm:inline">
+                      {settings.ttsEnabled ? "Sound" : "Muted"}
+                    </span>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => fileInputRef.current?.click()}
                     title="Attach image or text file"
                     className="lg-glass-crystal lg-specular inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium transition hover:brightness-110 cursor-pointer"
@@ -1014,6 +1068,12 @@ export function App() {
         settings={settings}
         onUpdateSettings={updateSettings}
         models={models}
+        voicesCatalog={voicesCatalog}
+        onTestVoice={() =>
+          handleSpeakPreview(
+            `Hey Maanav, this is your ${settings.ttsVoice || settings.ttsBackend} voice ready to help.`,
+          )
+        }
         health={health}
         onRefreshHealth={() => void refreshHealthAndModels()}
       />

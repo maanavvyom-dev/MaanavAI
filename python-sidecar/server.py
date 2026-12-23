@@ -33,7 +33,7 @@ import memory  # noqa: E402
 import ollama_models  # noqa: E402
 import personality  # noqa: E402
 import router as intent_router  # noqa: E402
-from expressive_tts import GeminiExpressiveTTS  # noqa: E402
+from expressive_tts import API_URL as GEMINI_TTS_URL, GeminiExpressiveTTS, build_payload as build_gemini_tts_payload, extract_wav as extract_gemini_wav  # noqa: E402
 from offline_tts import OfflinePiperTTS  # noqa: E402
 from tools import apps as app_tools  # noqa: E402
 from tools import system as system_tools  # noqa: E402
@@ -162,15 +162,81 @@ def _pyttsx3_init():
 # Voice / TTS state (reusing existing TTSController, Piper, Gemini, pyttsx3)
 # ---------------------------------------------------------------------------
 
+GEMINI_TTS_VOICES = [
+    {"id": "Kore", "name": "Kore", "description": "Warm & expressive (default)"},
+    {"id": "Aoede", "name": "Aoede", "description": "Bright & breezy"},
+    {"id": "Puck", "name": "Puck", "description": "Upbeat & playful"},
+    {"id": "Charon", "name": "Charon", "description": "Calm & informative"},
+    {"id": "Fenrir", "name": "Fenrir", "description": "Bold & excitable"},
+    {"id": "Leda", "name": "Leda", "description": "Youthful & clear"},
+    {"id": "Orus", "name": "Orus", "description": "Firm & composed"},
+    {"id": "Zephyr", "name": "Zephyr", "description": "Light & crisp"},
+]
+
+
+class _SelectableGeminiTTS(GeminiExpressiveTTS):
+    """Thin wrapper around existing GeminiExpressiveTTS adding runtime voice selection."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.voice_name = "Kore"
+
+    def _generate(self, text):
+        import urllib.request
+
+        key = self._api_key_getter()
+        if not key:
+            raise RuntimeError("GEMINI_API_KEY is not configured")
+        request = urllib.request.Request(
+            GEMINI_TTS_URL,
+            data=json.dumps(
+                build_gemini_tts_payload(text, voice=self.voice_name or "Kore"),
+                ensure_ascii=False,
+            ).encode("utf-8"),
+            headers={"x-goog-api-key": key, "Content-Type": "application/json"},
+            method="POST",
+        )
+        with self._opener(request, timeout=self._timeout) as response:
+            return extract_gemini_wav(json.loads(response.read().decode("utf-8")))
+
+
 _activity_lock = threading.Lock()
+_sapi_voices_lock = threading.Lock()
+_cached_sapi_voices: list[dict[str, str]] | None = None
 _voice_activity = "idle"
 _tts_enabled = True
-_expressive_tts = GeminiExpressiveTTS()
+_tts_override_backend: str = "auto"  # "auto" | "gemini" | "piper" | "pyttsx3"
+_tts_override_voice: str = ""
+_expressive_tts = _SelectableGeminiTTS(timeout=18)
 _offline_tts = OfflinePiperTTS()
 _whisper_lock = threading.Lock()
 _whisper_model: Any = None
 _tts_thread: threading.Thread | None = None
 _tts_cancel_event = threading.Event()
+
+
+def _list_sapi_voices() -> list[dict[str, str]]:
+    global _cached_sapi_voices
+    with _sapi_voices_lock:
+        if _cached_sapi_voices is not None:
+            return list(_cached_sapi_voices)
+        eng = None
+        try:
+            eng = _pyttsx3_init()
+            out = []
+            for v in eng.getProperty("voices") or []:
+                out.append({"id": str(v.name), "name": str(v.name), "description": "Windows SAPI"})
+            _cached_sapi_voices = out
+            return list(out)
+        except Exception as err:
+            print(f"[SIDECAR TTS] SAPI voice listing failed: {err}", flush=True)
+            return []
+        finally:
+            if eng is not None:
+                try:
+                    eng.stop()
+                except Exception:
+                    pass
 
 
 def _get_activity() -> str:
@@ -186,11 +252,15 @@ def _set_activity(activity: str) -> None:
 
 def _choose_tts_voice(voices, text: str = ""):
     configured_voice = str(_read_settings().get("tts_voice_name", "") or "")
-    preferred = tuple(v for v in (configured_voice, "aria", "jenny", "hazel") if v)
+    preferred = tuple(v for v in (_tts_override_voice, configured_voice, "aria", "jenny", "hazel") if v)
     return choose_voice(voices, text, preferred)
 
 
 def _is_expressive_enabled() -> bool:
+    if _tts_override_backend in {"piper", "pyttsx3"}:
+        return False
+    if _tts_override_backend == "gemini":
+        return bool(os.getenv("GEMINI_API_KEY", "").strip())
     settings = _read_settings()
     return (
         bool(settings.get("expressive_voice", False))
@@ -200,8 +270,19 @@ def _is_expressive_enabled() -> bool:
     )
 
 
+def _is_piper_allowed() -> bool:
+    if _tts_override_backend == "pyttsx3":
+        return False
+    return _offline_tts.available()
+
+
 def _speak_preferred(text: str, is_cancelled=lambda: False) -> bool:
     if _is_expressive_enabled():
+        _expressive_tts.voice_name = (
+            _tts_override_voice
+            if _tts_override_voice in {v["id"] for v in GEMINI_TTS_VOICES}
+            else "Kore"
+        )
         try:
             if _expressive_tts.speak(text, is_cancelled=is_cancelled):
                 return True
@@ -209,7 +290,7 @@ def _speak_preferred(text: str, is_cancelled=lambda: False) -> bool:
             print(f"[SIDECAR TTS] Expressive voice failed, falling back locally: {err}", flush=True)
         if is_cancelled():
             return False
-    if _offline_tts.available() and _offline_tts.supports_text(text):
+    if _is_piper_allowed() and _offline_tts.supports_text(text):
         try:
             if _offline_tts.speak(text, is_cancelled=is_cancelled):
                 return True
@@ -231,7 +312,7 @@ tts_controller = TTSController(
     set_activity=_set_activity,
     on_error=lambda err: print(f"[SIDECAR TTS] Error: {err}", flush=True),
     preferred_speaker=_speak_preferred,
-    is_preferred_enabled=lambda: _is_expressive_enabled() or _offline_tts.available(),
+    is_preferred_enabled=lambda: _is_expressive_enabled() or _is_piper_allowed(),
     preferred_stopper=_stop_preferred,
 )
 
@@ -245,7 +326,7 @@ def _stop_all_tts() -> None:
 def _tts_backend_name() -> str:
     if _is_expressive_enabled():
         return "gemini-expressive"
-    if _offline_tts.available():
+    if _is_piper_allowed():
         return "piper-offline"
     if find_spec("pyttsx3") is not None:
         return "pyttsx3"
@@ -284,6 +365,8 @@ class MemorySaveRequest(BaseModel):
 class TTSRequest(BaseModel):
     text: str
     blocking: bool = False
+    backend: str | None = None  # "auto" | "gemini" | "piper" | "pyttsx3"
+    voice: str | None = None
 
 
 class SessionCreateRequest(BaseModel):
@@ -548,9 +631,38 @@ def memory_delete(memory_id: str) -> dict[str, Any]:
 
 # --- TTS endpoints ----------------------------------------------------------
 
+@app.get("/tts/voices")
+def tts_voices() -> dict[str, Any]:
+    piper_ready = _offline_tts.available()
+    gemini_ready = bool(os.getenv("GEMINI_API_KEY", "").strip()) and not _env_flag("MAANAV_OFFLINE_AI")
+    sapi_voices = _list_sapi_voices()
+    return {
+        "gemini": {
+            "available": gemini_ready,
+            "voices": GEMINI_TTS_VOICES,
+        },
+        "piper": {
+            "available": piper_ready,
+            "voices": [
+                {
+                    "id": _offline_tts.model_path.stem,
+                    "name": "Lessac Medium (Offline)",
+                    "description": "Local neural voice",
+                }
+            ]
+            if piper_ready
+            else [],
+        },
+        "pyttsx3": {
+            "available": len(sapi_voices) > 0,
+            "voices": sapi_voices,
+        },
+    }
+
+
 @app.post("/tts")
 def tts_speak(payload: TTSRequest) -> dict[str, Any]:
-    global _tts_thread, _tts_cancel_event
+    global _tts_thread, _tts_cancel_event, _tts_override_backend, _tts_override_voice
     text = payload.text.strip()
     if not text:
         return {"started": False, "reason": "empty_text", "backend": _tts_backend_name()}
@@ -558,12 +670,17 @@ def tts_speak(payload: TTSRequest) -> dict[str, Any]:
         return {"started": False, "reason": "tts_disabled", "backend": _tts_backend_name()}
 
     _stop_all_tts()
+    if payload.backend and payload.backend.strip().lower() in {"auto", "gemini", "piper", "pyttsx3"}:
+        _tts_override_backend = payload.backend.strip().lower()
+    if payload.voice is not None:
+        _tts_override_voice = payload.voice.strip()
     cancel_event = threading.Event()
     _tts_cancel_event = cancel_event
+    active_backend = _tts_backend_name()
 
     if payload.blocking:
         spoke = bool(tts_controller.speak(text, cancel_event=cancel_event))
-        return {"started": True, "completed": spoke, "backend": _tts_backend_name()}
+        return {"started": True, "completed": spoke, "backend": active_backend}
 
     def _run():
         try:
@@ -574,7 +691,7 @@ def tts_speak(payload: TTSRequest) -> dict[str, Any]:
     thread = threading.Thread(target=_run, name="MaanavSidecarTTS", daemon=True)
     _tts_thread = thread
     thread.start()
-    return {"started": True, "completed": None, "backend": _tts_backend_name()}
+    return {"started": True, "completed": None, "backend": active_backend, "voice": _tts_override_voice}
 
 
 @app.post("/tts/stop")

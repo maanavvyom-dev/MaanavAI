@@ -170,6 +170,26 @@ pub struct SttResult {
     pub status: String,
 }
 
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VoiceOption {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct VoiceGroup {
+    pub available: bool,
+    pub voices: Vec<VoiceOption>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct TTSVoicesCatalog {
+    pub gemini: VoiceGroup,
+    pub piper: VoiceGroup,
+    pub pyttsx3: VoiceGroup,
+}
+
 fn encode_path_segment(input: &str) -> String {
     let mut out = String::with_capacity(input.len());
     for byte in input.bytes() {
@@ -661,6 +681,8 @@ fn spawn_post_turn_hooks(
     full_reply: String,
     session_id: Option<String>,
     tts_enabled: bool,
+    tts_backend: Option<String>,
+    tts_voice: Option<String>,
 ) {
     tokio::spawn(async move {
         let _ = client
@@ -693,6 +715,8 @@ fn spawn_post_turn_hooks(
                 .json(&json!({
                     "text": full_reply,
                     "blocking": false,
+                    "backend": tts_backend,
+                    "voice": tts_voice,
                 }))
                 .send()
                 .await;
@@ -717,6 +741,8 @@ async fn ask_maanav(
     temperature: Option<f32>,
     system_prompt: Option<String>,
     tts_enabled: Option<bool>,
+    tts_backend: Option<String>,
+    tts_voice: Option<String>,
     session_id: Option<String>,
     attachments: Option<Vec<AttachmentInput>>,
 ) -> Result<AskResult, String> {
@@ -746,6 +772,8 @@ async fn ask_maanav(
                 cmd_reply.clone(),
                 session_id,
                 speak_reply,
+                tts_backend.clone(),
+                tts_voice.clone(),
             );
             return Ok(AskResult {
                 reply: cmd_reply,
@@ -852,6 +880,8 @@ async fn ask_maanav(
                                 reply.clone(),
                                 session_id,
                                 speak_reply,
+                                tts_backend.clone(),
+                                tts_voice.clone(),
                             );
                         }
                         return Ok(AskResult {
@@ -1062,6 +1092,8 @@ async fn ask_maanav(
             full_reply.clone(),
             session_id,
             speak_reply,
+            tts_backend,
+            tts_voice,
         );
     }
 
@@ -1364,11 +1396,38 @@ async fn session_delete(state: State<'_, AppState>, id: String) -> Result<String
 // --- Voice & screen IPC proxies ---------------------------------------------
 
 #[tauri::command]
-async fn tts_speak(state: State<'_, AppState>, text: String) -> Result<bool, String> {
+async fn tts_voices(state: State<'_, AppState>) -> Result<TTSVoicesCatalog, String> {
+    let resp = state
+        .quick_http
+        .get(format!("{}/tts/voices", SIDECAR_BASE_URL))
+        .timeout(Duration::from_secs(6))
+        .send()
+        .await
+        .map_err(|e| format!("Sidecar offline: {}", e))?;
+    if !resp.status().is_success() {
+        return Err(format!("Failed to list voices: HTTP {}", resp.status()));
+    }
+    resp.json::<TTSVoicesCatalog>()
+        .await
+        .map_err(|e| format!("Invalid voices response: {}", e))
+}
+
+#[tauri::command]
+async fn tts_speak(
+    state: State<'_, AppState>,
+    text: String,
+    backend: Option<String>,
+    voice: Option<String>,
+) -> Result<bool, String> {
     let resp = state
         .quick_http
         .post(format!("{}/tts", SIDECAR_BASE_URL))
-        .json(&json!({ "text": text, "blocking": false }))
+        .json(&json!({
+            "text": text,
+            "blocking": false,
+            "backend": backend,
+            "voice": voice,
+        }))
         .send()
         .await
         .map_err(|e| format!("Sidecar offline: {}", e))?;
@@ -1479,6 +1538,7 @@ pub fn run() {
             session_create,
             session_get,
             session_delete,
+            tts_voices,
             tts_speak,
             tts_stop,
             stt_capture,

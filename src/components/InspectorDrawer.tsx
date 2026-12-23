@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from "react";
 import {
   Brain,
+  Play,
   Plus,
   RefreshCw,
   RotateCcw,
@@ -9,7 +10,14 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import type { AppSettings, HealthStatus, MemoryItem, OllamaModelInfo } from "../types";
+import type {
+  AppSettings,
+  HealthStatus,
+  MemoryItem,
+  OllamaModelInfo,
+  TTSBackendMode,
+  TTSVoicesCatalog,
+} from "../types";
 
 interface InspectorDrawerProps {
   open: boolean;
@@ -22,6 +30,8 @@ interface InspectorDrawerProps {
   settings: AppSettings;
   onUpdateSettings: (patch: Partial<AppSettings>) => void;
   models: OllamaModelInfo[];
+  voicesCatalog: TTSVoicesCatalog | null;
+  onTestVoice: () => void;
   health: HealthStatus | null;
   onRefreshHealth: () => void;
 }
@@ -37,6 +47,8 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   settings,
   onUpdateSettings,
   models,
+  voicesCatalog,
+  onTestVoice,
   health,
   onRefreshHealth,
 }) => {
@@ -279,21 +291,116 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                 </div>
               </div>
 
-              {/* Liquid Glass Switch: TTS */}
-              <div className="flex items-center justify-between rounded-2xl border border-white/12 bg-black/25 p-3.5">
-                <div>
-                  <div className="text-xs font-medium text-white">
-                    Auto-speak replies (TTS)
+              {/* Liquid Glass Switch: TTS + Voice Engine & Voice Picker */}
+              <div className="space-y-3 rounded-[20px] border border-white/12 bg-black/25 p-3.5">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="text-xs font-medium text-white">
+                      Auto-speak replies (TTS)
+                    </div>
+                    <div className="text-[10px] text-white/50">
+                      Active: {settings.ttsBackend === "auto" ? health?.tts_backend || "auto" : settings.ttsBackend}
+                    </div>
                   </div>
-                  <div className="text-[10px] text-white/50">
-                    Backend: {health?.tts_backend || "unknown"}
-                  </div>
+                  <LiquidSwitch
+                    checked={settings.ttsEnabled}
+                    onToggle={() => onUpdateSettings({ ttsEnabled: !settings.ttsEnabled })}
+                    ariaLabel="Toggle TTS"
+                  />
                 </div>
-                <LiquidSwitch
-                  checked={settings.ttsEnabled}
-                  onToggle={() => onUpdateSettings({ ttsEnabled: !settings.ttsEnabled })}
-                  ariaLabel="Toggle TTS"
-                />
+
+                <div className="space-y-2 border-t border-white/10 pt-3">
+                  <label className="text-[10px] font-medium uppercase tracking-wider text-white/55">
+                    Voice Engine
+                  </label>
+                  <select
+                    value={settings.ttsBackend}
+                    onChange={(e) => {
+                      const nextBackend = e.target.value as TTSBackendMode;
+                      let nextVoice = "";
+                      if (nextBackend === "gemini") nextVoice = "Kore";
+                      else if (nextBackend === "pyttsx3") {
+                        nextVoice = voicesCatalog?.pyttsx3.voices[0]?.id || "";
+                      } else if (nextBackend === "piper") {
+                        nextVoice = voicesCatalog?.piper.voices[0]?.id || "";
+                      }
+                      onUpdateSettings({ ttsBackend: nextBackend, ttsVoice: nextVoice });
+                    }}
+                    className="lg-glass-obsidian w-full rounded-full px-3.5 py-2 text-xs text-white outline-none cursor-pointer"
+                  >
+                    <option value="auto" className="bg-[#111520] text-white">
+                      Auto (Gemini → Piper → Windows)
+                    </option>
+                    <option value="gemini" className="bg-[#111520] text-white">
+                      Gemini Expressive {voicesCatalog?.gemini.available ? "" : "(no key)"}
+                    </option>
+                    <option value="piper" className="bg-[#111520] text-white">
+                      Piper Neural (Offline)
+                    </option>
+                    <option value="pyttsx3" className="bg-[#111520] text-white">
+                      Windows SAPI (Offline)
+                    </option>
+                  </select>
+
+                  <label className="block pt-1 text-[10px] font-medium uppercase tracking-wider text-white/55">
+                    Voice
+                  </label>
+                  <select
+                    value={settings.ttsVoice}
+                    onChange={(e) => onUpdateSettings({ ttsVoice: e.target.value })}
+                    className="lg-glass-obsidian w-full rounded-full px-3.5 py-2 text-xs text-white outline-none cursor-pointer"
+                  >
+                    {settings.ttsBackend === "piper" ? (
+                      (voicesCatalog?.piper.voices || []).length > 0 ? (
+                        voicesCatalog!.piper.voices.map((v) => (
+                          <option key={v.id} value={v.id} className="bg-[#111520] text-white">
+                            {v.name}
+                          </option>
+                        ))
+                      ) : (
+                        <option value="" className="bg-[#111520]">Piper model unavailable</option>
+                      )
+                    ) : settings.ttsBackend === "pyttsx3" ? (
+                      (voicesCatalog?.pyttsx3.voices || []).map((v) => (
+                        <option key={v.id} value={v.id} className="bg-[#111520] text-white">
+                          {v.name}
+                        </option>
+                      ))
+                    ) : (
+                      <>
+                        <optgroup label="Gemini Expressive" className="bg-[#111520]">
+                          {(voicesCatalog?.gemini.voices || [
+                            { id: "Kore", name: "Kore", description: "Warm & expressive" },
+                          ]).map((v) => (
+                            <option key={v.id} value={v.id} className="bg-[#111520] text-white">
+                              {v.name} — {v.description}
+                            </option>
+                          ))}
+                        </optgroup>
+                        {settings.ttsBackend === "auto" &&
+                          (voicesCatalog?.pyttsx3.voices || []).length > 0 && (
+                            <optgroup label="Windows SAPI fallback" className="bg-[#111520]">
+                              {voicesCatalog!.pyttsx3.voices.map((v) => (
+                                <option key={v.id} value={v.id} className="bg-[#111520] text-white">
+                                  {v.name}
+                                </option>
+                              ))}
+                            </optgroup>
+                          )}
+                      </>
+                    )}
+                  </select>
+
+                  <button
+                    type="button"
+                    onClick={onTestVoice}
+                    disabled={!health?.sidecar_online}
+                    className="lg-glass-emerald lg-specular mt-1 flex w-full items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                  >
+                    <Play className="relative z-10 h-3.5 w-3.5 fill-current" />
+                    <span className="relative z-10">Test Voice</span>
+                  </button>
+                </div>
               </div>
 
               {/* Liquid Glass Switch: Screen Context */}
