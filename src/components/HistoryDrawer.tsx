@@ -47,79 +47,79 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
     <>
       {open && (
         <div
-          className="fixed inset-0 z-30 bg-black/40 backdrop-blur-[2px]"
+          className="fixed inset-0 z-30 bg-[#b8bec8]/45 backdrop-blur-sm"
           onClick={onClose}
         />
       )}
       <aside
         aria-label="Chat history drawer"
         aria-hidden={!open}
-        className={`fixed top-0 left-0 z-40 flex h-full w-80 max-w-[88vw] flex-col border-r border-white/[0.09] bg-[#0a0f1e]/95 shadow-2xl backdrop-blur-2xl transition-transform duration-300 ease-out ${
-          open ? "translate-x-0" : "-translate-x-full pointer-events-none"
+        className={`lg-card-tabs fixed top-3 bottom-3 left-3 z-40 flex w-80 max-w-[88vw] flex-col overflow-hidden rounded-[26px] transition-transform duration-300 ease-out ${
+          open ? "translate-x-0" : "-translate-x-[112%] pointer-events-none"
         }`}
       >
-        <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-4">
+        <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
           <div>
-            <h2 className="text-sm font-semibold tracking-wide text-slate-100">History</h2>
-            <p className="text-[11px] text-slate-500">
+            <h2 className="text-sm font-semibold tracking-wide text-white">History</h2>
+            <p className="text-[11px] text-white/55">
               {sidecarOnline ? `${sessions.length} saved sessions` : "Sidecar offline"}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/[0.07] hover:text-white cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-white/75 transition hover:bg-white/[0.14] hover:text-white cursor-pointer"
             aria-label="Close history drawer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="space-y-2.5 p-3">
+        <div className="space-y-3 p-4 pb-3">
           <button
             type="button"
             onClick={() => {
               onNewChat();
               onClose();
             }}
-            className="flex w-full items-center justify-center gap-2 rounded-xl border border-cyan-500/30 bg-cyan-500/10 px-3 py-2.5 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/20 cursor-pointer"
+            className="lg-glass-emerald lg-specular flex w-full items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold tracking-wide transition hover:brightness-110 cursor-pointer"
           >
-            <Plus className="h-4 w-4" />
-            New Chat
+            <Plus className="relative z-10 h-4 w-4" />
+            <span className="relative z-10">New Chat</span>
           </button>
 
-          <div className="flex items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2">
-            <Search className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+          <div className="lg-glass-crystal lg-specular flex items-center gap-2 rounded-full px-3.5 py-2">
+            <Search className="relative z-10 h-3.5 w-3.5 shrink-0 text-white/70" />
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search sessions..."
-              className="w-full bg-transparent text-xs text-slate-200 placeholder-slate-500 outline-none"
+              placeholder="Find sessions..."
+              className="relative z-10 w-full bg-transparent text-xs text-white placeholder-white/55 outline-none"
             />
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-2.5 pb-4">
+        <div className="lg-dark-scroll flex-1 overflow-y-auto px-3 pb-4">
           {!sidecarOnline ? (
-            <div className="rounded-xl border border-amber-500/20 bg-amber-500/5 p-3 text-xs text-amber-200/80">
-              Start the Python sidecar (`npm run sidecar`) to browse and sync your saved `chats.json` sessions.
+            <div className="rounded-2xl border border-amber-400/30 bg-amber-500/10 p-3 text-xs text-amber-100">
+              Start the Python sidecar (`npm run sidecar`) to browse and sync saved `chats.json` sessions.
             </div>
           ) : filtered.length === 0 ? (
-            <div className="py-10 text-center text-xs text-slate-500">
+            <div className="py-10 text-center text-xs text-white/45">
               No matching sessions.
             </div>
           ) : (
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               {filtered.map((s) => {
                 const isActive = s.id === activeSessionId;
                 return (
                   <div
                     key={s.id}
-                    className={`group flex items-center gap-2 rounded-xl px-2.5 py-2.5 transition ${
+                    className={`group flex items-center gap-2 rounded-2xl px-3 py-2.5 transition ${
                       isActive
-                        ? "border border-white/[0.1] bg-white/[0.07] text-white"
-                        : "border border-transparent text-slate-300 hover:bg-white/[0.04]"
+                        ? "border border-sky-300/35 bg-white/10 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)]"
+                        : "border border-transparent text-white/75 hover:bg-white/[0.06] hover:text-white"
                     }`}
                   >
                     <button
@@ -130,10 +130,10 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
                       }}
                       className="flex min-w-0 flex-1 items-start gap-2.5 text-left cursor-pointer"
                     >
-                      <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
+                      <MessageSquare className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-300/80" />
                       <div className="min-w-0 flex-1">
                         <div className="truncate text-xs font-medium">{s.title}</div>
-                        <div className="text-[10px] text-slate-500">
+                        <div className="text-[10px] text-white/45">
                           {formatRelative(s.updated)}
                         </div>
                       </div>
@@ -142,7 +142,7 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
                       type="button"
                       onClick={() => onDeleteSession(s.id)}
                       title="Delete session"
-                      className="rounded-md p-1 text-slate-500 opacity-0 transition hover:bg-rose-500/15 hover:text-rose-400 group-hover:opacity-100 cursor-pointer"
+                      className="rounded-full p-1 text-white/45 opacity-0 transition hover:bg-pink-500/25 hover:text-pink-200 group-hover:opacity-100 cursor-pointer"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>

@@ -77,7 +77,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         group: "Actions",
         label: "Start Voice Input",
         hint: "Mic / Whisper",
-        icon: <Mic className="h-4 w-4 text-purple-400" />,
+        icon: <Mic className="h-4 w-4 text-violet-300" />,
         run: onStartVoice,
       },
       {
@@ -87,7 +87,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         hint: ttsEnabled ? "On" : "Off",
         active: ttsEnabled,
         icon: ttsEnabled ? (
-          <Volume2 className="h-4 w-4 text-cyan-400" />
+          <Volume2 className="h-4 w-4 text-emerald-300" />
         ) : (
           <VolumeX className="h-4 w-4 text-slate-400" />
         ),
@@ -99,39 +99,39 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         label: includeScreen ? "Turn Off Screen Context" : "Turn On Screen Context",
         hint: includeScreen ? "On" : "Off",
         active: includeScreen,
-        icon: <Camera className="h-4 w-4 text-cyan-400" />,
+        icon: <Camera className="h-4 w-4 text-sky-300" />,
         run: onToggleScreen,
       },
       {
         id: "screen-now",
         group: "Actions",
         label: "Capture Screen Snapshot",
-        hint: "Attach to next prompt",
-        icon: <Camera className="h-4 w-4 text-emerald-400" />,
+        hint: "Attach",
+        icon: <Camera className="h-4 w-4 text-emerald-300" />,
         run: onCaptureScreen,
       },
       {
         id: "clear-chat",
         group: "Actions",
         label: "Clear Chat / New Session",
-        hint: "Reset canvas",
-        icon: <Trash2 className="h-4 w-4 text-rose-400" />,
+        hint: "Reset",
+        icon: <Trash2 className="h-4 w-4 text-pink-300" />,
         run: onClearChat,
       },
       {
         id: "open-history",
         group: "Panels",
         label: "Open Chat History Drawer",
-        hint: "Left panel",
-        icon: <History className="h-4 w-4 text-slate-300" />,
+        hint: "Left",
+        icon: <History className="h-4 w-4 text-slate-200" />,
         run: onOpenHistory,
       },
       {
         id: "open-settings",
         group: "Panels",
         label: "Open Memory & Settings Drawer",
-        hint: "Right panel",
-        icon: <SlidersHorizontal className="h-4 w-4 text-slate-300" />,
+        hint: "Right",
+        icon: <SlidersHorizontal className="h-4 w-4 text-slate-200" />,
         run: onOpenSettings,
       },
       {
@@ -139,7 +139,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         group: "Panels",
         label: "Refresh Health & Ollama Models",
         hint: "Sync",
-        icon: <RefreshCw className="h-4 w-4 text-slate-300" />,
+        icon: <RefreshCw className="h-4 w-4 text-slate-200" />,
         run: onRefresh,
       },
     ];
@@ -155,7 +155,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
             ? `${(m.size / 1e9).toFixed(1)} GB`
             : undefined,
       active: m.name === activeModel,
-      icon: <Cpu className="h-4 w-4 text-amber-400" />,
+      icon: <Cpu className="h-4 w-4 text-amber-300" />,
       run: () => onSelectModel(m.name),
     }));
 
@@ -216,7 +216,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/55 pt-[14vh] backdrop-blur-sm"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-[#b8bec8]/55 pt-[13vh] backdrop-blur-md"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
@@ -225,27 +225,29 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"
-        className="w-full max-w-lg overflow-hidden rounded-2xl border border-white/[0.12] bg-[#0c1222]/95 shadow-2xl shadow-black/70 backdrop-blur-2xl"
+        className="lg-card-pro w-full max-w-lg overflow-hidden rounded-[24px]"
         onKeyDown={handleKeyDown}
       >
-        <div className="flex items-center gap-3 border-b border-white/[0.08] px-4 py-3.5">
-          <Search className="h-4 w-4 shrink-0 text-slate-400" />
-          <input
-            ref={inputRef}
-            type="text"
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-            placeholder="Type a command or Ollama model..."
-            className="w-full bg-transparent text-sm text-slate-100 placeholder-slate-500 outline-none"
-          />
-          <kbd className="rounded border border-white/[0.1] bg-white/[0.04] px-1.5 py-0.5 text-[10px] font-mono text-slate-400">
-            ESC
-          </kbd>
+        <div className="p-3.5 pb-2.5">
+          <div className="lg-glass-crystal lg-specular flex items-center gap-3 rounded-full px-4 py-2.5">
+            <Search className="relative z-10 h-4 w-4 shrink-0 text-white/80" />
+            <input
+              ref={inputRef}
+              type="text"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Type a command or Ollama model..."
+              className="relative z-10 w-full bg-transparent text-sm text-white placeholder-white/55 outline-none"
+            />
+            <kbd className="relative z-10 rounded-full border border-white/25 bg-black/25 px-2 py-0.5 text-[10px] font-mono text-white/80">
+              ESC
+            </kbd>
+          </div>
         </div>
 
-        <div className="max-h-[52vh] overflow-y-auto p-2">
+        <div className="lg-dark-scroll max-h-[50vh] overflow-y-auto px-2.5 pt-1 pb-3">
           {filtered.length === 0 ? (
-            <div className="py-10 text-center text-sm text-slate-500">
+            <div className="py-10 text-center text-sm text-white/45">
               No matching commands.
             </div>
           ) : (
@@ -256,7 +258,7 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
               return (
                 <React.Fragment key={cmd.id}>
                   {showGroup && (
-                    <div className="px-3 pt-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-slate-500">
+                    <div className="px-3 pt-2.5 pb-1 text-[10px] font-semibold uppercase tracking-[0.14em] text-white/45">
                       {cmd.group}
                     </div>
                   )}
@@ -267,22 +269,22 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                       cmd.run();
                       onClose();
                     }}
-                    className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition cursor-pointer ${
+                    className={`flex w-full items-center gap-3 rounded-full px-3 py-2 text-left text-sm transition cursor-pointer ${
                       isSelected
-                        ? "bg-white/[0.09] text-white"
-                        : "text-slate-300 hover:bg-white/[0.05]"
+                        ? "bg-white/12 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.28)]"
+                        : "text-slate-200 hover:bg-white/[0.06]"
                     }`}
                   >
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.04]">
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-white/15 bg-white/[0.06]">
                       {cmd.icon}
                     </span>
                     <span className="flex-1 truncate font-medium">{cmd.label}</span>
                     {cmd.hint && (
                       <span
-                        className={`rounded-full px-2 py-0.5 text-[10px] font-mono ${
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-mono ${
                           cmd.active
-                            ? "bg-cyan-500/20 text-cyan-300"
-                            : "bg-white/[0.05] text-slate-400"
+                            ? "border border-emerald-400/50 bg-emerald-500/20 text-emerald-200"
+                            : "bg-white/[0.08] text-white/65"
                         }`}
                       >
                         {cmd.hint}

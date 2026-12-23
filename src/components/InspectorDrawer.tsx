@@ -77,26 +77,26 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
     <>
       {open && (
         <div
-          className="fixed inset-0 z-30 bg-black/40 backdrop-blur-[2px]"
+          className="fixed inset-0 z-30 bg-[#b8bec8]/45 backdrop-blur-sm"
           onClick={onClose}
         />
       )}
       <aside
         aria-label="Memory and settings drawer"
         aria-hidden={!open}
-        className={`fixed top-0 right-0 z-40 flex h-full w-96 max-w-[92vw] flex-col border-l border-white/[0.09] bg-[#0a0f1e]/95 shadow-2xl backdrop-blur-2xl transition-transform duration-300 ease-out ${
-          open ? "translate-x-0" : "translate-x-full pointer-events-none"
+        className={`lg-card-pro fixed top-3 right-3 bottom-3 z-40 flex w-96 max-w-[92vw] flex-col overflow-hidden rounded-[26px] transition-transform duration-300 ease-out ${
+          open ? "translate-x-0" : "translate-x-[112%] pointer-events-none"
         }`}
       >
-        <div className="flex items-center justify-between border-b border-white/[0.07] px-4 py-4">
-          <div className="inline-flex rounded-xl border border-white/[0.08] bg-white/[0.03] p-1">
+        <div className="flex items-center justify-between border-b border-white/10 px-4 py-4">
+          <div className="inline-flex rounded-full border border-white/15 bg-black/30 p-1">
             <button
               type="button"
               onClick={() => setTab("memory")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
                 tab === "memory"
-                  ? "bg-white/[0.1] text-white"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-white/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]"
+                  : "text-white/60 hover:text-white"
               }`}
             >
               <Brain className="h-3.5 w-3.5" />
@@ -105,10 +105,10 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             <button
               type="button"
               onClick={() => setTab("settings")}
-              className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition cursor-pointer ${
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition cursor-pointer ${
                 tab === "settings"
-                  ? "bg-white/[0.1] text-white"
-                  : "text-slate-400 hover:text-slate-200"
+                  ? "bg-white/15 text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.35)]"
+                  : "text-white/60 hover:text-white"
               }`}
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -119,38 +119,38 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1.5 text-slate-400 transition hover:bg-white/[0.07] hover:text-white cursor-pointer"
+            className="flex h-8 w-8 items-center justify-center rounded-full border border-white/15 bg-white/[0.06] text-white/75 transition hover:bg-white/[0.14] hover:text-white cursor-pointer"
             aria-label="Close inspector drawer"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="flex-1 overflow-y-auto p-4">
+        <div className="lg-dark-scroll flex-1 overflow-y-auto p-4">
           {tab === "memory" ? (
             <div className="space-y-4">
               {!health?.sidecar_online && (
-                <div className="rounded-xl border border-amber-500/25 bg-amber-500/10 p-3 text-xs text-amber-200/90">
+                <div className="rounded-2xl border border-amber-400/35 bg-amber-500/15 p-3 text-xs text-amber-100">
                   Python sidecar is offline (`127.0.0.1:8008`). Start it to inspect or edit live `memory.json` entries.
                 </div>
               )}
 
               <div className="flex items-center gap-2">
-                <div className="flex flex-1 items-center gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-2">
-                  <Search className="h-3.5 w-3.5 text-slate-500" />
+                <div className="lg-glass-crystal lg-specular flex flex-1 items-center gap-2 rounded-full px-3.5 py-2">
+                  <Search className="relative z-10 h-3.5 w-3.5 text-white/70" />
                   <input
                     type="text"
                     value={memSearch}
                     onChange={(e) => setMemSearch(e.target.value)}
                     placeholder="Filter saved memories..."
-                    className="w-full bg-transparent text-xs text-slate-200 placeholder-slate-500 outline-none"
+                    className="relative z-10 w-full bg-transparent text-xs text-white placeholder-white/55 outline-none"
                   />
                 </div>
                 <button
                   type="button"
                   onClick={onRefreshMemories}
                   title="Refresh memories"
-                  className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-2 text-slate-400 transition hover:bg-white/[0.08] hover:text-white cursor-pointer"
+                  className="lg-glass-cyan flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition hover:brightness-110 cursor-pointer"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
                 </button>
@@ -158,9 +158,9 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
 
               <form
                 onSubmit={handleAdd}
-                className="space-y-2 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-3"
+                className="space-y-2.5 rounded-[20px] border border-white/12 bg-black/25 p-3.5"
               >
-                <div className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                <div className="text-[11px] font-medium uppercase tracking-wider text-white/60">
                   Save Fact
                 </div>
                 <input
@@ -168,28 +168,28 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                   value={newKey}
                   onChange={(e) => setNewKey(e.target.value)}
                   placeholder="Key (e.g. favorite framework)"
-                  className="w-full rounded-lg border border-white/[0.08] bg-slate-950/60 px-2.5 py-2 text-xs text-slate-200 placeholder-slate-500 outline-none focus:border-cyan-500/50"
+                  className="w-full rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-2 text-xs text-white placeholder-white/45 outline-none focus:border-sky-300/60"
                 />
                 <input
                   type="text"
                   value={newValue}
                   onChange={(e) => setNewValue(e.target.value)}
                   placeholder="Value (e.g. Tauri + React)"
-                  className="w-full rounded-lg border border-white/[0.08] bg-slate-950/60 px-2.5 py-2 text-xs text-slate-200 placeholder-slate-500 outline-none focus:border-cyan-500/50"
+                  className="w-full rounded-full border border-white/15 bg-white/[0.06] px-3.5 py-2 text-xs text-white placeholder-white/45 outline-none focus:border-sky-300/60"
                 />
                 <button
                   type="submit"
                   disabled={savingMem || !newKey.trim() || !newValue.trim() || !health?.sidecar_online}
-                  className="flex w-full items-center justify-center gap-1.5 rounded-lg bg-cyan-500/20 px-3 py-2 text-xs font-medium text-cyan-200 transition hover:bg-cyan-500/30 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
+                  className="lg-glass-emerald lg-specular flex w-full items-center justify-center gap-1.5 rounded-full px-3.5 py-2.5 text-xs font-semibold transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-40 cursor-pointer"
                 >
-                  <Plus className="h-3.5 w-3.5" />
-                  {savingMem ? "Saving..." : "Add to Memory"}
+                  <Plus className="relative z-10 h-3.5 w-3.5" />
+                  <span className="relative z-10">{savingMem ? "Saving..." : "Add to Memory"}</span>
                 </button>
               </form>
 
               <div className="space-y-2">
                 {filteredMemories.length === 0 ? (
-                  <p className="py-8 text-center text-xs text-slate-500">
+                  <p className="py-8 text-center text-xs text-white/45">
                     {memories.length === 0
                       ? "No saved memories yet."
                       : "No memories match that filter."}
@@ -198,13 +198,13 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                   filteredMemories.map((item) => (
                     <div
                       key={item.id}
-                      className="group flex items-start justify-between gap-2 rounded-xl border border-white/[0.07] bg-white/[0.025] p-3 transition hover:border-white/[0.14]"
+                      className="group flex items-start justify-between gap-2 rounded-2xl border border-white/12 bg-white/[0.045] p-3 transition hover:border-white/25 hover:bg-white/[0.07]"
                     >
                       <div className="min-w-0 flex-1">
-                        <div className="truncate font-mono text-[11px] text-cyan-300">
+                        <div className="truncate font-mono text-[11px] text-sky-300">
                           {item.key}
                         </div>
-                        <div className="mt-1 break-words text-xs text-slate-300">
+                        <div className="mt-1 break-words text-xs text-white/90">
                           {item.value}
                         </div>
                       </div>
@@ -212,7 +212,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                         type="button"
                         onClick={() => onDeleteMemory(item.id)}
                         title="Delete memory"
-                        className="rounded-lg p-1.5 text-slate-500 transition hover:bg-rose-500/15 hover:text-rose-400 cursor-pointer"
+                        className="rounded-full p-1.5 text-white/45 transition hover:bg-pink-500/25 hover:text-pink-200 cursor-pointer"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
@@ -225,19 +225,21 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
             <div className="space-y-5">
               {/* Model Selector */}
               <div className="space-y-2">
-                <label className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                <label className="text-[11px] font-medium uppercase tracking-wider text-white/60">
                   Ollama Model
                 </label>
                 <select
                   value={settings.model}
                   onChange={(e) => onUpdateSettings({ model: e.target.value })}
-                  className="w-full rounded-xl border border-white/[0.1] bg-[#0f1629] px-3 py-2.5 text-xs text-slate-100 outline-none focus:border-cyan-500/60"
+                  className="lg-glass-obsidian w-full rounded-full px-4 py-2.5 text-xs text-white outline-none cursor-pointer"
                 >
                   {models.length === 0 ? (
-                    <option value={settings.model}>{settings.model || "No models found"}</option>
+                    <option value={settings.model} className="bg-[#111520]">
+                      {settings.model || "No models found"}
+                    </option>
                   ) : (
                     models.map((m) => (
-                      <option key={m.name} value={m.name}>
+                      <option key={m.name} value={m.name} className="bg-[#111520] text-white">
                         {m.name}
                         {m.size > 0 ? ` (${(m.size / 1e9).toFixed(1)} GB)` : ""}
                       </option>
@@ -249,10 +251,10 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
               {/* Temperature */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                  <label className="text-[11px] font-medium uppercase tracking-wider text-white/60">
                     Temperature
                   </label>
-                  <span className="rounded-md bg-white/[0.06] px-2 py-0.5 font-mono text-[11px] text-cyan-300">
+                  <span className="rounded-full border border-white/15 bg-white/10 px-2.5 py-0.5 font-mono text-[11px] text-sky-200">
                     {settings.temperature.toFixed(2)}
                   </span>
                 </div>
@@ -265,75 +267,55 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                   onChange={(e) =>
                     onUpdateSettings({ temperature: parseFloat(e.target.value) })
                   }
-                  className="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-white/10 accent-cyan-400"
+                  className="h-1.5 w-full cursor-pointer appearance-none rounded-lg bg-white/20 accent-[#b94fe6]"
                 />
-                <div className="flex justify-between text-[10px] text-slate-500">
+                <div className="flex justify-between text-[10px] text-white/45">
                   <span>Precise</span>
                   <span>Balanced</span>
                   <span>Creative</span>
                 </div>
               </div>
 
-              {/* TTS Toggle */}
-              <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.025] p-3">
+              {/* Liquid Glass Switch: TTS */}
+              <div className="flex items-center justify-between rounded-2xl border border-white/12 bg-black/25 p-3.5">
                 <div>
-                  <div className="text-xs font-medium text-slate-200">
+                  <div className="text-xs font-medium text-white">
                     Auto-speak replies (TTS)
                   </div>
-                  <div className="text-[10px] text-slate-500">
+                  <div className="text-[10px] text-white/50">
                     Backend: {health?.tts_backend || "unknown"}
                   </div>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={settings.ttsEnabled}
-                  onClick={() => onUpdateSettings({ ttsEnabled: !settings.ttsEnabled })}
-                  className={`relative h-6 w-11 rounded-full transition cursor-pointer ${
-                    settings.ttsEnabled ? "bg-cyan-500" : "bg-slate-700"
-                  }`}
-                >
-                  <span
-                    className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white transition-transform ${
-                      settings.ttsEnabled ? "translate-x-5" : "translate-x-0"
-                    }`}
-                  />
-                </button>
+                <LiquidSwitch
+                  checked={settings.ttsEnabled}
+                  onToggle={() => onUpdateSettings({ ttsEnabled: !settings.ttsEnabled })}
+                  ariaLabel="Toggle TTS"
+                />
               </div>
 
-              {/* Screen Context Default */}
-              <div className="flex items-center justify-between rounded-xl border border-white/[0.08] bg-white/[0.025] p-3">
+              {/* Liquid Glass Switch: Screen Context */}
+              <div className="flex items-center justify-between rounded-2xl border border-white/12 bg-black/25 p-3.5">
                 <div>
-                  <div className="text-xs font-medium text-slate-200">
+                  <div className="text-xs font-medium text-white">
                     Screen context by default
                   </div>
-                  <div className="text-[10px] text-slate-500">
+                  <div className="text-[10px] text-white/50">
                     Best with vision models (e.g. qwen3.5:9b)
                   </div>
                 </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={settings.includeScreen}
-                  onClick={() =>
+                <LiquidSwitch
+                  checked={settings.includeScreen}
+                  onToggle={() =>
                     onUpdateSettings({ includeScreen: !settings.includeScreen })
                   }
-                  className={`relative h-6 w-11 rounded-full transition cursor-pointer ${
-                    settings.includeScreen ? "bg-cyan-500" : "bg-slate-700"
-                  }`}
-                >
-                  <span
-                    className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white transition-transform ${
-                      settings.includeScreen ? "translate-x-5" : "translate-x-0"
-                    }`}
-                  />
-                </button>
+                  ariaLabel="Toggle screen context"
+                />
               </div>
 
               {/* System Prompt */}
               <div className="space-y-2">
                 <div className="flex items-center justify-between">
-                  <label className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                  <label className="text-[11px] font-medium uppercase tracking-wider text-white/60">
                     System Prompt
                   </label>
                   {health?.default_system_prompt && (
@@ -342,7 +324,7 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                       onClick={() =>
                         onUpdateSettings({ systemPrompt: health.default_system_prompt })
                       }
-                      className="inline-flex items-center gap-1 text-[10px] text-cyan-400 hover:text-cyan-300 cursor-pointer"
+                      className="inline-flex items-center gap-1 text-[10px] text-sky-300 hover:text-sky-200 cursor-pointer"
                     >
                       <RotateCcw className="h-3 w-3" />
                       Reset default
@@ -350,24 +332,24 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                   )}
                 </div>
                 <textarea
-                  rows={6}
+                  rows={5}
                   value={settings.systemPrompt}
                   onChange={(e) => onUpdateSettings({ systemPrompt: e.target.value })}
                   placeholder="Uses Maanav / Friday personality by default when empty..."
-                  className="w-full resize-y rounded-xl border border-white/[0.1] bg-slate-950/60 p-3 text-xs leading-relaxed text-slate-200 placeholder-slate-500 outline-none focus:border-cyan-500/50"
+                  className="lg-dark-scroll w-full resize-y rounded-[18px] border border-white/15 bg-black/30 p-3 text-xs leading-relaxed text-white placeholder-white/40 outline-none focus:border-sky-300/60"
                 />
               </div>
 
               {/* Runtime Health */}
-              <div className="space-y-2 rounded-2xl border border-white/[0.08] bg-white/[0.025] p-3">
+              <div className="space-y-2.5 rounded-[20px] border border-white/12 bg-black/25 p-3.5">
                 <div className="flex items-center justify-between">
-                  <span className="text-[11px] font-medium uppercase tracking-wider text-slate-400">
+                  <span className="text-[11px] font-medium uppercase tracking-wider text-white/60">
                     Diagnostics
                   </span>
                   <button
                     type="button"
                     onClick={onRefreshHealth}
-                    className="inline-flex items-center gap-1 text-[10px] text-slate-400 hover:text-white cursor-pointer"
+                    className="inline-flex items-center gap-1 text-[10px] text-white/65 hover:text-white cursor-pointer"
                   >
                     <RefreshCw className="h-3 w-3" />
                     Refresh
@@ -379,9 +361,9 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
                   <StatusRow label="Piper TTS" ok={!!health?.piper_available} />
                   <StatusRow label="Whisper STT" ok={!!health?.whisper_ready} />
                   <StatusRow label="Screen Grab" ok={!!health?.screen_capture_ready} />
-                  <div className="flex items-center justify-between rounded-lg bg-black/25 px-2.5 py-1.5 text-slate-400">
+                  <div className="flex items-center justify-between rounded-full border border-white/10 bg-white/[0.05] px-3 py-1.5 text-white/65">
                     <span>Models</span>
-                    <span className="font-mono text-slate-200">
+                    <span className="font-mono text-white">
                       {health?.ollama_model_count ?? 0}
                     </span>
                   </div>
@@ -395,10 +377,34 @@ export const InspectorDrawer: React.FC<InspectorDrawerProps> = ({
   );
 };
 
+/* Signature royal-blue -> violet-magenta liquid glass toggle from the reference pin */
+const LiquidSwitch: React.FC<{
+  checked: boolean;
+  onToggle: () => void;
+  ariaLabel: string;
+}> = ({ checked, onToggle, ariaLabel }) => (
+  <button
+    type="button"
+    role="switch"
+    aria-label={ariaLabel}
+    aria-checked={checked}
+    onClick={onToggle}
+    className={`relative h-7 w-13 shrink-0 rounded-full transition-all duration-300 cursor-pointer ${
+      checked ? "lg-glass-violet" : "border border-white/20 bg-white/10 shadow-inner"
+    }`}
+  >
+    <span
+      className={`lg-switch-knob absolute top-[2.5px] left-[3px] h-5 w-5 rounded-full transition-transform duration-300 ${
+        checked ? "translate-x-6" : "translate-x-0 opacity-80"
+      }`}
+    />
+  </button>
+);
+
 const StatusRow: React.FC<{ label: string; ok: boolean }> = ({ label, ok }) => (
-  <div className="flex items-center justify-between rounded-lg bg-black/25 px-2.5 py-1.5 text-slate-400">
+  <div className="flex items-center justify-between rounded-full border border-white/10 bg-white/[0.05] px-3 py-1.5 text-white/65">
     <span>{label}</span>
-    <span className={ok ? "text-emerald-400" : "text-slate-600"}>
+    <span className={ok ? "font-medium text-emerald-300" : "text-white/35"}>
       {ok ? "Ready" : "Off"}
     </span>
   </div>

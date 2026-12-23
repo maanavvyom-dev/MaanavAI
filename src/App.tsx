@@ -175,7 +175,6 @@ export function App() {
     }
   }, []);
 
-  // Initial sync + periodic health poll
   useEffect(() => {
     void refreshHealthAndModels();
     const timer = window.setInterval(() => {
@@ -186,7 +185,6 @@ export function App() {
     return () => window.clearInterval(timer);
   }, [refreshHealthAndModels]);
 
-  // Global keyboard shortcuts (Ctrl+K for Command Palette, Escape to close)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -202,12 +200,10 @@ export function App() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [leftOpen, paletteOpen, rightOpen]);
 
-  // Auto-scroll chat stream
   useEffect(() => {
     scrollEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [messages]);
 
-  // Auto-grow textarea
   useEffect(() => {
     const el = textareaRef.current;
     if (!el) return;
@@ -339,22 +335,25 @@ export function App() {
     }
   }, [health?.sidecar_online, refreshSessions, stopSpeechAndRestoreIdle]);
 
-  const handleSelectSession = useCallback(async (id: string) => {
-    try {
-      const detail = await sessionGet(id);
-      setActiveSessionId(detail.id);
-      setMessages(
-        detail.messages.map((m, idx) => ({
-          id: `${detail.id}-${idx}`,
-          role: m.role,
-          content: m.content,
-          timestamp: detail.updated || new Date().toISOString(),
-        })),
-      );
-    } catch (err) {
-      showToast(`Failed to load session: ${String(err)}`);
-    }
-  }, [showToast]);
+  const handleSelectSession = useCallback(
+    async (id: string) => {
+      try {
+        const detail = await sessionGet(id);
+        setActiveSessionId(detail.id);
+        setMessages(
+          detail.messages.map((m, idx) => ({
+            id: `${detail.id}-${idx}`,
+            role: m.role,
+            content: m.content,
+            timestamp: detail.updated || new Date().toISOString(),
+          })),
+        );
+      } catch (err) {
+        showToast(`Failed to load session: ${String(err)}`);
+      }
+    },
+    [showToast],
+  );
 
   const handleDeleteSession = useCallback(
     async (id: string) => {
@@ -503,72 +502,93 @@ export function App() {
   const hasMessages = messages.length > 0;
 
   return (
-    <div className="relative flex h-screen w-screen flex-col overflow-hidden bg-[#060912] text-slate-100 select-text">
-      {/* Subtle state-reactive ambient background */}
+    <div className="lg-canvas relative flex h-screen w-screen flex-col overflow-hidden text-[#111317] select-text">
+      {/* Subtle state-tinted caustic wash floating across the matte studio gray backdrop */}
       <div
         aria-hidden="true"
-        className="pointer-events-none fixed inset-0 opacity-[0.14] transition-all duration-1000"
+        className="pointer-events-none fixed inset-0 opacity-35 transition-all duration-1000"
         style={{
-          background: `radial-gradient(620px circle at 50% ${
-            hasMessages ? "12%" : "42%"
-          }, ${activeOrb.color}, transparent 70%)`,
+          background: `radial-gradient(640px circle at 50% ${
+            hasMessages ? "14%" : "40%"
+          }, ${activeOrb.caustic}, transparent 68%)`,
         }}
       />
 
+      {/* Soft ambient iridescent corner glows echoing the Liquid Glass kit caustics */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed -bottom-24 left-8 h-72 w-72 rounded-full bg-[#1ea4db]/15 blur-3xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none fixed -bottom-24 right-8 h-72 w-72 rounded-full bg-[#e0288d]/14 blur-3xl"
+      />
+
       {/* Minimal Top Bar */}
-      <header className="relative z-20 flex h-14 shrink-0 items-center justify-between px-4 md:px-6">
-        <div className="flex items-center gap-2">
+      <header className="relative z-20 flex h-16 shrink-0 items-center justify-between px-4 md:px-6">
+        <div className="flex items-center gap-3">
           <button
             type="button"
             onClick={() => setLeftOpen(true)}
             title="Chat history"
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/[0.07] bg-white/[0.03] text-slate-400 transition hover:border-white/[0.14] hover:bg-white/[0.07] hover:text-white cursor-pointer"
+            className="lg-glass-obsidian lg-specular flex h-9 w-9 items-center justify-center rounded-full transition hover:brightness-115 cursor-pointer"
           >
-            <History className="h-4 w-4" />
+            <History className="relative z-10 h-4 w-4 text-white" />
           </button>
-          <div className="ml-1 flex items-center gap-2">
-            <span className="text-xs font-semibold tracking-[0.2em] text-slate-200 uppercase">
-              Maanav<span className="text-cyan-400">.AI</span>
+          <div className="flex items-baseline gap-2">
+            <span className="text-sm font-bold tracking-[0.14em] text-[#111317] uppercase">
+              Maanav
+              <span className="bg-gradient-to-r from-[#1ea4db] via-[#8c3fd9] to-[#e0288d] bg-clip-text text-transparent">
+                .AI
+              </span>
+            </span>
+            <span className="hidden text-[10px] font-medium tracking-[0.18em] text-[#4e5563] uppercase sm:inline">
+              Liquid Glass
             </span>
           </div>
         </div>
 
-        {/* Right: subtle health pills + Ctrl+K + Inspector */}
+        {/* Right: caustic health pills + Ctrl+K + Settings */}
         <div className="flex items-center gap-2">
-          <div className="hidden items-center gap-1.5 sm:flex">
+          <div className="hidden items-center gap-2 sm:flex">
             <span
               title={
                 health?.ollama_online
                   ? `Ollama online (${health.ollama_model_count} models)`
                   : "Ollama offline (127.0.0.1:11434)"
               }
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.025] px-2.5 py-1 text-[10px] font-medium tracking-wide text-slate-400 backdrop-blur-md"
+              className={`lg-specular inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-semibold tracking-wide ${
+                health?.ollama_online ? "lg-glass-emerald" : "lg-glass-frost-light text-[#4e5563]"
+              }`}
             >
               <span
-                className={`h-1.5 w-1.5 rounded-full ${
+                className={`relative z-10 h-1.5 w-1.5 rounded-full ${
                   health?.ollama_online
-                    ? "bg-emerald-400 shadow-[0_0_6px_#34d399]"
-                    : "bg-rose-500/80"
+                    ? "bg-[#9bf2d2] shadow-[0_0_8px_#2eb88b]"
+                    : "bg-[#d94a48]"
                 }`}
               />
-              Ollama
+              <span className="relative z-10">Ollama</span>
             </span>
+
             <span
               title={
                 health?.sidecar_online
                   ? `Python sidecar online (${health.sidecar_memory_count} memories)`
                   : "Python sidecar offline (127.0.0.1:8008)"
               }
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.025] px-2.5 py-1 text-[10px] font-medium tracking-wide text-slate-400 backdrop-blur-md"
+              className={`lg-specular inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[10px] font-semibold tracking-wide ${
+                health?.sidecar_online ? "lg-glass-cyan" : "lg-glass-frost-light text-[#4e5563]"
+              }`}
             >
               <span
-                className={`h-1.5 w-1.5 rounded-full ${
+                className={`relative z-10 h-1.5 w-1.5 rounded-full ${
                   health?.sidecar_online
-                    ? "bg-cyan-400 shadow-[0_0_6px_#22d3ee]"
-                    : "bg-amber-500/80"
+                    ? "bg-[#a7f0ff] shadow-[0_0_8px_#38d1f5]"
+                    : "bg-[#f2993a]"
                 }`}
               />
-              Sidecar
+              <span className="relative z-10">Sidecar</span>
             </span>
           </div>
 
@@ -576,10 +596,12 @@ export function App() {
             type="button"
             onClick={() => setPaletteOpen(true)}
             title="Command palette (Ctrl+K)"
-            className="inline-flex h-8 items-center gap-1.5 rounded-xl border border-white/[0.07] bg-white/[0.03] px-2.5 text-[11px] text-slate-400 transition hover:border-white/[0.14] hover:bg-white/[0.07] hover:text-white cursor-pointer"
+            className="lg-glass-crystal lg-specular inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-[11px] font-medium transition hover:brightness-110 cursor-pointer"
           >
-            <Command className="h-3.5 w-3.5" />
-            <span className="hidden font-mono text-[10px] sm:inline">Ctrl+K</span>
+            <Command className="relative z-10 h-3.5 w-3.5" />
+            <span className="relative z-10 hidden font-mono text-[10px] sm:inline">
+              Ctrl+K
+            </span>
           </button>
 
           <button
@@ -589,9 +611,9 @@ export function App() {
               setRightOpen(true);
             }}
             title="Memory inspector & settings"
-            className="flex h-8 w-8 items-center justify-center rounded-xl border border-white/[0.07] bg-white/[0.03] text-slate-400 transition hover:border-white/[0.14] hover:bg-white/[0.07] hover:text-white cursor-pointer"
+            className="lg-glass-obsidian lg-specular flex h-9 w-9 items-center justify-center rounded-full transition hover:brightness-115 cursor-pointer"
           >
-            <SlidersHorizontal className="h-4 w-4" />
+            <SlidersHorizontal className="relative z-10 h-4 w-4 text-white" />
           </button>
         </div>
       </header>
@@ -599,7 +621,7 @@ export function App() {
       {/* Main Content Stage */}
       <main className="relative z-10 flex min-h-0 flex-1 flex-col">
         {!hasMessages ? (
-          <div className="flex flex-1 flex-col items-center justify-center px-6 pb-28">
+          <div className="flex flex-1 flex-col items-center justify-center px-6 pb-32">
             <Orb
               state={orbState}
               size="hero"
@@ -608,41 +630,50 @@ export function App() {
                 else void handleStartVoice();
               }}
             />
-            <h1 className="mt-7 text-center text-2xl font-medium tracking-tight text-slate-100/95">
+            <h1 className="mt-7 text-center text-3xl font-semibold tracking-tight text-[#111317]">
               How can I help?
             </h1>
-            <p className="mt-2 max-w-md text-center text-xs leading-relaxed text-slate-500">
-              Press <kbd className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-slate-300">Ctrl+K</kbd> for models &amp; quick commands, or{" "}
-              <kbd className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[10px] text-slate-300">Alt+Space</kbd> to toggle window.
+            <p className="mt-2.5 max-w-md text-center text-xs leading-relaxed text-[#454b57]">
+              Press{" "}
+              <kbd className="rounded-full border border-white/80 bg-white/60 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#111317] shadow-sm">
+                Ctrl+K
+              </kbd>{" "}
+              for models &amp; commands, or{" "}
+              <kbd className="rounded-full border border-white/80 bg-white/60 px-2 py-0.5 font-mono text-[10px] font-semibold text-[#111317] shadow-sm">
+                Alt+Space
+              </kbd>{" "}
+              to toggle window.
             </p>
           </div>
         ) : (
           <div className="flex min-h-0 flex-1 flex-col">
-            {/* Compact docked orb bar while chatting */}
-            <div className="flex shrink-0 items-center justify-center pb-2">
-              <div className="flex items-center gap-2.5 rounded-full border border-white/[0.06] bg-white/[0.02] px-3 py-1 backdrop-blur-md">
-                <Orb
-                  state={orbState}
-                  size="compact"
-                  showLabel={false}
-                  onClick={() => {
-                    if (orbState === "speaking") void stopSpeechAndRestoreIdle();
-                    else void handleStartVoice();
-                  }}
-                />
-                <span className="text-[11px] font-medium tracking-wider text-slate-400 uppercase">
+            {/* Compact docked optical orb bar */}
+            <div className="flex shrink-0 items-center justify-center pb-3">
+              <div className="lg-glass-obsidian lg-specular flex items-center gap-3 rounded-full py-1.5 pr-4 pl-2">
+                <div className="relative z-10">
+                  <Orb
+                    state={orbState}
+                    size="compact"
+                    showLabel={false}
+                    onClick={() => {
+                      if (orbState === "speaking") void stopSpeechAndRestoreIdle();
+                      else void handleStartVoice();
+                    }}
+                  />
+                </div>
+                <span className="relative z-10 text-[11px] font-semibold tracking-[0.14em] text-white uppercase">
                   {activeOrb.label}
                 </span>
-                <span className="text-slate-700">·</span>
-                <span className="font-mono text-[10px] text-slate-500">
+                <span className="relative z-10 text-white/30">·</span>
+                <span className="relative z-10 font-mono text-[10px] text-sky-200/90">
                   {settings.model}
                 </span>
               </div>
             </div>
 
-            {/* Clean Chat Stream */}
-            <div className="flex-1 overflow-y-auto px-4 pt-2 pb-36 md:px-6">
-              <div className="mx-auto flex max-w-3xl flex-col gap-6">
+            {/* Chat Stream */}
+            <div className="flex-1 overflow-y-auto px-4 pt-2 pb-40 md:px-6">
+              <div className="mx-auto flex max-w-3xl flex-col gap-5">
                 {messages.map((msg) => (
                   <div
                     key={msg.id}
@@ -651,21 +682,22 @@ export function App() {
                     }`}
                   >
                     {msg.role === "user" ? (
-                      <div className="max-w-[82%] space-y-1.5">
-                        <div className="rounded-2xl rounded-tr-sm border border-white/[0.1] bg-white/[0.06] px-4 py-3 text-[0.94rem] leading-relaxed text-slate-100 backdrop-blur-md">
-                          {msg.content}
+                      <div className="max-w-[82%] space-y-2">
+                        <div className="lg-glass-violet lg-specular rounded-[24px] rounded-tr-md px-5 py-3 text-[0.94rem] leading-relaxed text-white">
+                          <span className="relative z-10">{msg.content}</span>
                         </div>
-                        {(msg.screenAttached || (msg.attachments && msg.attachments.length > 0)) && (
-                          <div className="flex flex-wrap justify-end gap-1.5 text-[10px] text-slate-500">
+                        {(msg.screenAttached ||
+                          (msg.attachments && msg.attachments.length > 0)) && (
+                          <div className="flex flex-wrap justify-end gap-1.5 text-[10px]">
                             {msg.screenAttached && (
-                              <span className="inline-flex items-center gap-1 rounded-full border border-cyan-500/20 bg-cyan-500/10 px-2 py-0.5 text-cyan-300">
+                              <span className="lg-glass-cyan inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium">
                                 <Camera className="h-2.5 w-2.5" /> Screen
                               </span>
                             )}
                             {msg.attachments?.map((name, i) => (
                               <span
                                 key={i}
-                                className="inline-flex items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.04] px-2 py-0.5"
+                                className="lg-glass-crystal inline-flex items-center gap-1 rounded-full px-2.5 py-0.5"
                               >
                                 <Paperclip className="h-2.5 w-2.5" /> {name}
                               </span>
@@ -676,26 +708,28 @@ export function App() {
                     ) : (
                       <div className="w-full max-w-[92%] space-y-2">
                         <div
-                          className={`rounded-2xl px-1 py-0.5 ${
+                          className={`rounded-[24px] rounded-tl-md px-5 py-4 ${
                             msg.error
-                              ? "rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-rose-200"
-                              : ""
+                              ? "lg-glass-jewel"
+                              : "lg-card-tabs"
                           }`}
                         >
                           {msg.content ? (
                             <MarkdownMessage content={msg.content} streaming={msg.streaming} />
                           ) : (
-                            <div className="flex items-center gap-2 py-2 text-xs text-slate-500">
+                            <div className="flex items-center gap-2 py-1 text-xs text-white/65">
                               <span className="streaming-caret" />
                               <span>Thinking...</span>
                             </div>
                           )}
                         </div>
                         {!msg.streaming && !msg.error && msg.content && (
-                          <div className="flex items-center gap-2 px-1 text-[10px] text-slate-500">
-                            {msg.model && <span className="font-mono">{msg.model}</span>}
+                          <div className="flex items-center gap-2 px-2 text-[10px] text-[#454b57]">
+                            {msg.model && (
+                              <span className="font-mono font-medium">{msg.model}</span>
+                            )}
                             {msg.memorySavedKey && (
-                              <span className="inline-flex items-center gap-1 rounded-full border border-cyan-500/25 bg-cyan-500/10 px-2 py-0.5 text-cyan-300">
+                              <span className="lg-glass-emerald inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-medium text-white">
                                 <Brain className="h-2.5 w-2.5" /> Remembered {msg.memorySavedKey}
                               </span>
                             )}
@@ -707,9 +741,9 @@ export function App() {
                                   void ttsSpeak(msg.content);
                                 }}
                                 title="Speak message"
-                                className="rounded-md p-1 text-slate-500 transition hover:bg-white/[0.06] hover:text-cyan-300 cursor-pointer"
+                                className="rounded-full p-1.5 text-[#373d47] transition hover:bg-white/60 hover:text-[#1ea4db] cursor-pointer"
                               >
-                                <Volume2 className="h-3 w-3" />
+                                <Volume2 className="h-3.5 w-3.5" />
                               </button>
                             )}
                           </div>
@@ -724,22 +758,22 @@ export function App() {
           </div>
         )}
 
-        {/* Floating Input Pill */}
-        <div className="pointer-events-none fixed right-0 bottom-0 left-0 z-20 bg-gradient-to-t from-[#060912] via-[#060912]/90 to-transparent px-4 pt-6 pb-5 md:px-6">
+        {/* Floating Liquid Glass Input Pill */}
+        <div className="pointer-events-none fixed right-0 bottom-0 left-0 z-20 bg-gradient-to-t from-[#c9cdd5]/95 via-[#d2d5dc]/70 to-transparent px-4 pt-8 pb-5 md:px-6">
           <div className="pointer-events-auto mx-auto max-w-3xl">
             {/* Attached files chips */}
             {attachments.length > 0 && (
-              <div className="mb-2 flex flex-wrap gap-2 px-2">
+              <div className="mb-2.5 flex flex-wrap gap-2 px-2">
                 {attachments.map((att) => (
                   <div
                     key={att.id}
-                    className="inline-flex items-center gap-2 rounded-xl border border-white/[0.1] bg-[#0e1526]/90 px-2.5 py-1.5 text-[11px] text-slate-300 backdrop-blur-xl"
+                    className="lg-glass-crystal inline-flex items-center gap-2 rounded-full px-3 py-1.5 text-[11px] font-medium"
                   >
                     {att.previewUrl && (
                       <img
                         src={att.previewUrl}
                         alt={att.name}
-                        className="h-5 w-5 rounded object-cover"
+                        className="h-5 w-5 rounded-full object-cover ring-1 ring-white/40"
                       />
                     )}
                     <span className="max-w-[160px] truncate">{att.name}</span>
@@ -748,7 +782,7 @@ export function App() {
                       onClick={() =>
                         setAttachments((prev) => prev.filter((a) => a.id !== att.id))
                       }
-                      className="text-slate-500 hover:text-white cursor-pointer"
+                      className="text-white/65 hover:text-white cursor-pointer"
                     >
                       <X className="h-3 w-3" />
                     </button>
@@ -757,7 +791,7 @@ export function App() {
               </div>
             )}
 
-            <div className="rounded-3xl border border-white/[0.1] bg-white/[0.045] p-2 shadow-2xl shadow-black/50 backdrop-blur-2xl transition focus-within:border-white/[0.2] focus-within:bg-white/[0.06]">
+            <div className="lg-composer rounded-[28px] p-2.5">
               <textarea
                 ref={textareaRef}
                 rows={1}
@@ -770,23 +804,23 @@ export function App() {
                   }
                 }}
                 placeholder="Ask Maanav anything..."
-                className="w-full resize-none bg-transparent px-3.5 pt-2 pb-1 text-[0.95rem] leading-relaxed text-slate-100 placeholder-slate-500 outline-none"
+                className="lg-dark-scroll w-full resize-none bg-transparent px-3.5 pt-2 pb-1.5 text-[0.95rem] leading-relaxed text-white placeholder-white/45 outline-none"
               />
 
-              <div className="flex items-center justify-between gap-2 px-1.5 pt-1 pb-0.5">
-                <div className="flex flex-wrap items-center gap-1.5">
+              <div className="flex items-center justify-between gap-2 px-1 pt-1">
+                <div className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={() => void handleStartVoice()}
                     title="Voice input (Whisper / Mic)"
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-medium transition cursor-pointer ${
+                    className={`lg-specular inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium transition hover:brightness-110 cursor-pointer ${
                       orbState === "listening"
-                        ? "border border-purple-500/40 bg-purple-500/20 text-purple-200"
-                        : "border border-white/[0.07] bg-white/[0.03] text-slate-400 hover:border-white/[0.15] hover:text-slate-100"
+                        ? "lg-glass-violet"
+                        : "border border-white/15 bg-white/[0.06] text-white/80 hover:text-white"
                     }`}
                   >
-                    <Mic className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">
+                    <Mic className="relative z-10 h-3.5 w-3.5" />
+                    <span className="relative z-10 hidden sm:inline">
                       {orbState === "listening" ? "Listening..." : "Voice"}
                     </span>
                   </button>
@@ -795,24 +829,24 @@ export function App() {
                     type="button"
                     onClick={() => updateSettings({ includeScreen: !settings.includeScreen })}
                     title="Toggle screen context"
-                    className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1.5 text-[11px] font-medium transition cursor-pointer ${
+                    className={`lg-specular inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium transition hover:brightness-110 cursor-pointer ${
                       settings.includeScreen
-                        ? "border border-cyan-500/40 bg-cyan-500/15 text-cyan-200"
-                        : "border border-white/[0.07] bg-white/[0.03] text-slate-400 hover:border-white/[0.15] hover:text-slate-100"
+                        ? "lg-glass-cyan"
+                        : "border border-white/15 bg-white/[0.06] text-white/80 hover:text-white"
                     }`}
                   >
-                    <Camera className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Screen</span>
+                    <Camera className="relative z-10 h-3.5 w-3.5" />
+                    <span className="relative z-10 hidden sm:inline">Screen</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => fileInputRef.current?.click()}
                     title="Attach image or text file"
-                    className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.07] bg-white/[0.03] px-2.5 py-1.5 text-[11px] font-medium text-slate-400 transition hover:border-white/[0.15] hover:text-slate-100 cursor-pointer"
+                    className="lg-glass-crystal lg-specular inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium transition hover:brightness-110 cursor-pointer"
                   >
-                    <Paperclip className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Attach</span>
+                    <Paperclip className="relative z-10 h-3.5 w-3.5" />
+                    <span className="relative z-10 hidden sm:inline">Attach</span>
                   </button>
                   <input
                     ref={fileInputRef}
@@ -828,7 +862,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => setPaletteOpen(true)}
-                    className="hidden rounded-full px-2.5 py-1 font-mono text-[10px] text-slate-500 transition hover:bg-white/[0.06] hover:text-slate-300 md:inline cursor-pointer"
+                    className="hidden rounded-full border border-white/12 bg-white/[0.05] px-3 py-1.5 font-mono text-[10px] text-white/70 transition hover:bg-white/[0.12] hover:text-white md:inline cursor-pointer"
                     title="Switch Ollama model"
                   >
                     {settings.model}
@@ -839,9 +873,9 @@ export function App() {
                       type="button"
                       onClick={() => void handleStopAction()}
                       title="Stop"
-                      className="flex h-9 w-9 items-center justify-center rounded-full bg-rose-500/90 text-white shadow-lg shadow-rose-950/50 transition hover:bg-rose-400 cursor-pointer"
+                      className="lg-glass-jewel lg-specular flex h-10 w-10 items-center justify-center rounded-full transition hover:brightness-115 cursor-pointer"
                     >
-                      <Square className="h-3.5 w-3.5 fill-current" />
+                      <Square className="relative z-10 h-3.5 w-3.5 fill-current" />
                     </button>
                   ) : (
                     <button
@@ -849,9 +883,13 @@ export function App() {
                       onClick={() => void handleSend()}
                       disabled={!input.trim()}
                       title="Send message"
-                      className="flex h-9 w-9 items-center justify-center rounded-full bg-cyan-500 text-slate-950 shadow-lg shadow-cyan-950/50 transition hover:bg-cyan-400 disabled:cursor-not-allowed disabled:bg-white/10 disabled:text-slate-500 disabled:shadow-none cursor-pointer"
+                      className={`flex h-10 w-10 items-center justify-center rounded-full transition cursor-pointer ${
+                        input.trim()
+                          ? "lg-glass-jewel lg-specular hover:brightness-115"
+                          : "border border-white/12 bg-white/[0.08] text-white/35 cursor-not-allowed"
+                      }`}
                     >
-                      <ArrowUp className="h-4 w-4 stroke-[2.5]" />
+                      <ArrowUp className="relative z-10 h-4 w-4 stroke-[2.5]" />
                     </button>
                   )}
                 </div>
@@ -931,10 +969,10 @@ export function App() {
         }}
       />
 
-      {/* Subtle Toast */}
+      {/* Subtle Liquid Glass Toast */}
       {toast && (
-        <div className="pointer-events-none fixed top-16 left-1/2 z-50 -translate-x-1/2 rounded-full border border-white/[0.12] bg-[#0f172a]/92 px-4 py-1.5 text-xs text-slate-200 shadow-xl backdrop-blur-xl">
-          {toast}
+        <div className="lg-glass-obsidian lg-specular pointer-events-none fixed top-16 left-1/2 z-50 -translate-x-1/2 rounded-full px-4 py-1.5 text-xs font-medium text-white">
+          <span className="relative z-10">{toast}</span>
         </div>
       )}
     </div>

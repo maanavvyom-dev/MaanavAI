@@ -36,28 +36,28 @@ const CodeBlock: React.FC<CodeBlockProps> = ({ className, children }) => {
   };
 
   return (
-    <div className="my-3 overflow-hidden rounded-xl border border-white/[0.09] bg-[#0a0f1d]/95 shadow-lg">
-      <div className="flex items-center justify-between border-b border-white/[0.07] bg-white/[0.025] px-3.5 py-2 text-[11px] font-mono uppercase tracking-wider text-slate-400">
+    <div className="my-3 overflow-hidden rounded-2xl border border-white/15 bg-[#070a10]/85 shadow-[0_10px_24px_-12px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.2)]">
+      <div className="flex items-center justify-between border-b border-white/10 bg-white/[0.045] px-3.5 py-2 text-[11px] font-mono uppercase tracking-wider text-slate-300">
         <span>{lang}</span>
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1.5 rounded-md px-2 py-1 text-[11px] font-sans font-medium normal-case tracking-normal text-slate-300 transition hover:bg-white/[0.08] hover:text-white cursor-pointer"
+          className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[11px] font-sans font-medium normal-case tracking-normal text-slate-100 transition hover:bg-white/[0.14] cursor-pointer"
         >
           {copied ? (
             <>
-              <Check className="h-3.5 w-3.5 text-emerald-400" />
-              <span className="text-emerald-400">Copied</span>
+              <Check className="h-3 w-3 text-emerald-300" />
+              <span className="text-emerald-300">Copied</span>
             </>
           ) : (
             <>
-              <Copy className="h-3.5 w-3.5" />
+              <Copy className="h-3 w-3" />
               <span>Copy</span>
             </>
           )}
         </button>
       </div>
-      <pre className="m-0 overflow-x-auto p-3.5 text-[13px] leading-relaxed font-mono">
+      <pre className="lg-dark-scroll m-0 overflow-x-auto p-3.5 text-[13px] leading-relaxed font-mono">
         <code className={className}>{children}</code>
       </pre>
     </div>
@@ -93,7 +93,7 @@ export const MarkdownMessage: React.FC<MarkdownMessageProps> = ({ content, strea
             if (isInline) {
               return (
                 <code
-                  className="rounded-md border border-white/[0.08] bg-white/[0.06] px-1.5 py-0.5 text-[0.86em] font-mono text-cyan-200"
+                  className="rounded-md border border-white/15 bg-white/[0.08] px-1.5 py-0.5 text-[0.86em] font-mono text-sky-200"
                   {...props}
                 >
                   {children}

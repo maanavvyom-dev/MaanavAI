@@ -1,10 +1,45 @@
 @import "tailwindcss";
 
 :root {
-  color-scheme: dark;
-  --bg-obsidian: #060912;
-  --glass-surface: rgba(255, 255, 255, 0.035);
-  --glass-border: rgba(255, 255, 255, 0.09);
+  color-scheme: light;
+  /* Liquid Glass UI Kit — Studio Palette */
+  --lg-canvas-hi: #e4e7ec;
+  --lg-canvas-mid: #d4d7dc;
+  --lg-canvas-lo: #bcc1ca;
+  --lg-ink: #111317;
+  --lg-ink-muted: #454b57;
+
+  /* Smoked Obsidian & Crystal Cores */
+  --lg-obsidian-0: #090b0e;
+  --lg-obsidian-1: #141820;
+  --lg-obsidian-2: #1c212b;
+  --lg-crystal-core: #2f333b;
+
+  /* Refractive Chromatic Rims & Caustics */
+  --lg-violet-rim: #6d3b9e;
+  --lg-plum-rim: #a63d78;
+  --lg-indigo-rim: #3b4d8f;
+
+  --lg-fuchsia: #e0288d;
+  --lg-coral: #d94a48;
+  --lg-amber: #f2993a;
+
+  --lg-navy: #081b33;
+  --lg-cobalt: #0e4d7a;
+  --lg-cyan: #1ea4db;
+  --lg-ice-cyan: #38d1f5;
+
+  --lg-gold-olive: #b89435;
+  --lg-emerald: #1f8e68;
+  --lg-mint: #2eb88b;
+  --lg-teal: #1a6b78;
+
+  --lg-royal: #2e4fe0;
+  --lg-violet: #8c3fd9;
+  --lg-magenta: #b94fe6;
+
+  --lg-steel: #4a6b82;
+  --lg-bronze: #6e5644;
 }
 
 * {
@@ -18,9 +53,17 @@ body,
   width: 100%;
   margin: 0;
   padding: 0;
-  background-color: var(--bg-obsidian);
-  color: #e2e8f0;
+  background-color: var(--lg-canvas-mid);
+  color: var(--lg-ink);
   font-family: "Inter", "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+}
+
+/* Matte studio gray canvas with soft sculpted lighting */
+.lg-canvas {
+  background:
+    radial-gradient(920px 620px at 18% 8%, rgba(255, 255, 255, 0.72), transparent 62%),
+    radial-gradient(760px 560px at 84% 92%, rgba(162, 168, 179, 0.42), transparent 65%),
+    linear-gradient(155deg, #dfe2e7 0%, #d4d7dc 48%, #c7cbd3 100%);
 }
 
 /* Custom subtle scrollbars */
@@ -28,18 +71,218 @@ body,
   width: 6px;
   height: 6px;
 }
-
 ::-webkit-scrollbar-track {
   background: transparent;
 }
-
 ::-webkit-scrollbar-thumb {
-  background: rgba(148, 163, 184, 0.18);
+  background: rgba(20, 24, 32, 0.22);
   border-radius: 9999px;
 }
-
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.32);
+  background: rgba(20, 24, 32, 0.36);
+}
+
+.lg-dark-scroll::-webkit-scrollbar-thumb {
+  background: rgba(255, 255, 255, 0.18);
+}
+.lg-dark-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 255, 255, 0.32);
+}
+
+/* ------------------------------------------------------------------
+   Core Liquid Glass Primitives (thick convex bevel + specular rim +
+   chromatic refraction + colored caustic underglow on studio gray)
+   ------------------------------------------------------------------ */
+
+.lg-specular {
+  position: relative;
+  overflow: hidden;
+}
+
+.lg-specular::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.36) 0%, rgba(255, 255, 255, 0.08) 28%, transparent 56%),
+    radial-gradient(90% 55% at 24% 0%, rgba(255, 255, 255, 0.32), transparent 68%);
+  mix-blend-mode: screen;
+}
+
+.lg-specular::after {
+  content: "";
+  position: absolute;
+  inset: 1.5px;
+  border-radius: inherit;
+  pointer-events: none;
+  box-shadow:
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.45),
+    inset 0 -2px 3px rgba(255, 255, 255, 0.14);
+}
+
+/* 1. Start Project — Smoked Obsidian + Indigo/Plum Rim */
+.lg-glass-obsidian {
+  color: #f4f6fa;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(165deg, rgba(16, 19, 26, 0.94) 0%, rgba(8, 10, 14, 0.96) 100%) padding-box,
+    linear-gradient(125deg, #3b4d8f 0%, #c6d0e4 24%, #1f2430 52%, #a63d78 82%, #6d3b9e 100%) border-box;
+  box-shadow:
+    0 12px 26px -10px rgba(9, 11, 14, 0.56),
+    0 6px 18px -8px rgba(109, 59, 158, 0.42),
+    inset 0 0 18px rgba(109, 59, 158, 0.22);
+  backdrop-filter: blur(22px) saturate(165%);
+}
+
+/* 2. Secondary — Fuchsia -> Coral -> Amber Jewel Glass */
+.lg-glass-jewel {
+  color: #ffffff;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(108deg, rgba(132, 22, 82, 0.86) 0%, rgba(74, 24, 34, 0.88) 48%, rgba(128, 66, 18, 0.86) 100%) padding-box,
+    linear-gradient(105deg, #ff7bc8 0%, #e0288d 28%, #d94a48 56%, #f2993a 84%, #ffe0a3 100%) border-box;
+  box-shadow:
+    0 14px 30px -10px rgba(224, 40, 141, 0.52),
+    0 12px 24px -10px rgba(242, 153, 58, 0.46),
+    0 5px 12px -4px rgba(10, 12, 16, 0.4),
+    inset 0 0 22px rgba(224, 40, 141, 0.34),
+    inset 0 -8px 18px rgba(242, 153, 58, 0.32);
+  backdrop-filter: blur(22px) saturate(180%);
+}
+
+/* 3. Icon Button — Deep Navy + Cobalt/Electric Cyan Glass */
+.lg-glass-cyan {
+  color: #f4f9ff;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(135deg, rgba(8, 28, 54, 0.9) 0%, rgba(11, 58, 92, 0.88) 58%, rgba(10, 36, 62, 0.92) 100%) padding-box,
+    linear-gradient(120deg, #9beaff 0%, #38d1f5 28%, #1ea4db 58%, #0e4d7a 86%, #7be2ff 100%) border-box;
+  box-shadow:
+    0 14px 28px -10px rgba(30, 164, 219, 0.58),
+    0 6px 14px -5px rgba(8, 27, 51, 0.48),
+    inset 0 0 18px rgba(56, 209, 245, 0.28),
+    inset 0 -6px 14px rgba(30, 164, 219, 0.28);
+  backdrop-filter: blur(22px) saturate(175%);
+}
+
+/* 4. Text Field — Frosted Smoked Crystal Gray */
+.lg-glass-crystal {
+  color: #f5f7fb;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(155deg, rgba(75, 79, 87, 0.86) 0%, rgba(45, 48, 56, 0.92) 100%) padding-box,
+    linear-gradient(135deg, rgba(255, 255, 255, 0.92) 0%, rgba(155, 162, 174, 0.55) 45%, rgba(228, 232, 239, 0.85) 100%) border-box;
+  box-shadow:
+    0 12px 24px -10px rgba(17, 19, 23, 0.36),
+    inset 0 1px 2px rgba(255, 255, 255, 0.26),
+    inset 0 -2px 8px rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(22px) saturate(135%);
+}
+
+/* Light frosted crystal pill for subtle header controls on gray studio */
+.lg-glass-frost-light {
+  color: #161920;
+  border: 1.25px solid rgba(255, 255, 255, 0.78);
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.62) 0%, rgba(224, 228, 235, 0.44) 100%);
+  box-shadow:
+    0 10px 22px -12px rgba(17, 19, 23, 0.28),
+    inset 0 1px 1px rgba(255, 255, 255, 0.92),
+    inset 0 -1px 2px rgba(145, 152, 165, 0.22);
+  backdrop-filter: blur(18px) saturate(150%);
+}
+
+/* 5. Select — Gold-Olive -> Emerald -> Mint-Teal Glass */
+.lg-glass-emerald {
+  color: #f4fbf8;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(110deg, rgba(58, 52, 22, 0.9) 0%, rgba(18, 54, 42, 0.9) 52%, rgba(16, 48, 54, 0.92) 100%) padding-box,
+    linear-gradient(108deg, #ecd078 0%, #b89435 22%, #1f8e68 58%, #2eb88b 82%, #9bf2d2 100%) border-box;
+  box-shadow:
+    0 14px 28px -10px rgba(31, 142, 104, 0.54),
+    0 10px 22px -12px rgba(184, 148, 53, 0.48),
+    0 5px 12px -4px rgba(10, 14, 12, 0.42),
+    inset 0 0 20px rgba(46, 184, 139, 0.26);
+  backdrop-filter: blur(22px) saturate(175%);
+}
+
+/* 6. Switch — Slate-Navy -> Royal Blue -> Violet-Magenta Glass */
+.lg-glass-violet {
+  color: #f7f4ff;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(112deg, rgba(20, 36, 61, 0.92) 0%, rgba(36, 52, 138, 0.9) 50%, rgba(92, 34, 124, 0.92) 100%) padding-box,
+    linear-gradient(108deg, #74a9ff 0%, #2e4fe0 36%, #8c3fd9 70%, #e5a3ff 100%) border-box;
+  box-shadow:
+    0 14px 28px -10px rgba(140, 63, 217, 0.52),
+    0 10px 20px -10px rgba(46, 79, 224, 0.46),
+    0 5px 12px -4px rgba(10, 12, 18, 0.42),
+    inset 0 0 22px rgba(185, 79, 230, 0.26);
+  backdrop-filter: blur(22px) saturate(180%);
+}
+
+/* 7. Tabs Card — Deep Smoked Charcoal + Steel-Blue / Bronze Rim */
+.lg-card-tabs {
+  color: #f2f4f8;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(160deg, rgba(20, 24, 32, 0.93) 0%, rgba(9, 12, 17, 0.95) 100%) padding-box,
+    linear-gradient(132deg, #86b1cc 0%, #4a6b82 28%, #1e242f 56%, #6e5644 82%, #c9a78e 100%) border-box;
+  box-shadow:
+    0 20px 44px -16px rgba(9, 12, 17, 0.56),
+    0 8px 20px -12px rgba(74, 107, 130, 0.38),
+    inset 0 1px 1px rgba(255, 255, 255, 0.24),
+    inset 0 0 28px rgba(74, 107, 130, 0.14);
+  backdrop-filter: blur(28px) saturate(160%);
+}
+
+/* 8. Pro Plan Card — Midnight Cobalt -> Plum-Magenta Rim */
+.lg-card-pro {
+  color: #f4f6fb;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(128deg, rgba(16, 35, 66, 0.93) 0%, rgba(18, 20, 32, 0.95) 48%, rgba(68, 26, 72, 0.93) 100%) padding-box,
+    linear-gradient(122deg, #7cd7ff 0%, #1f4a7d 30%, #6b2f78 68%, #f095cd 100%) border-box;
+  box-shadow:
+    0 24px 52px -18px rgba(16, 35, 66, 0.58),
+    0 18px 38px -18px rgba(168, 59, 122, 0.5),
+    inset 0 1px 1px rgba(255, 255, 255, 0.28),
+    inset 0 0 32px rgba(168, 59, 122, 0.18);
+  backdrop-filter: blur(30px) saturate(175%);
+}
+
+/* Floating Composer — Smoked Obsidian with Multi-Chromatic Lens Edge */
+.lg-composer {
+  color: #f4f6fa;
+  border: 1.5px solid transparent;
+  background:
+    linear-gradient(168deg, rgba(19, 23, 31, 0.93) 0%, rgba(9, 11, 15, 0.96) 100%) padding-box,
+    linear-gradient(108deg, rgba(56, 209, 245, 0.72) 0%, rgba(255, 255, 255, 0.78) 28%, rgba(140, 63, 217, 0.62) 62%, rgba(242, 153, 58, 0.68) 100%) border-box;
+  box-shadow:
+    0 24px 50px -16px rgba(9, 11, 14, 0.58),
+    0 10px 30px -14px rgba(30, 164, 219, 0.3),
+    0 10px 30px -14px rgba(140, 63, 217, 0.28),
+    inset 0 1px 1.5px rgba(255, 255, 255, 0.36);
+  backdrop-filter: blur(28px) saturate(170%);
+}
+
+.lg-composer:focus-within {
+  box-shadow:
+    0 28px 58px -16px rgba(9, 11, 14, 0.66),
+    0 14px 34px -12px rgba(56, 209, 245, 0.38),
+    0 14px 34px -12px rgba(185, 79, 230, 0.36),
+    inset 0 1px 2px rgba(255, 255, 255, 0.45);
+}
+
+/* Iconic Switch knob */
+.lg-switch-knob {
+  background: radial-gradient(circle at 32% 28%, #ffffff 0%, #f3f6fc 55%, #cfd8eb 100%);
+  box-shadow:
+    0 3px 10px rgba(9, 11, 16, 0.48),
+    inset 0 -1.5px 2px rgba(140, 160, 198, 0.6),
+    inset 0 1.5px 1.5px #ffffff;
 }
 
 /* Interactive Orb animations */
@@ -65,21 +308,21 @@ body,
   0%,
   100% {
     transform: scale(1);
-    opacity: 0.72;
+    opacity: 0.78;
   }
   50% {
-    transform: scale(1.07);
+    transform: scale(1.06);
     opacity: 1;
   }
 }
 
 @keyframes orb-ping {
   0% {
-    transform: scale(0.82);
-    opacity: 0.65;
+    transform: scale(0.84);
+    opacity: 0.72;
   }
   100% {
-    transform: scale(1.26);
+    transform: scale(1.3);
     opacity: 0;
   }
 }
@@ -97,31 +340,24 @@ body,
 .orb-ring-cw {
   animation: orb-spin-slow 18s linear infinite;
 }
-
 .orb-ring-cw-fast {
-  animation: orb-spin-slow 3.4s linear infinite;
+  animation: orb-spin-slow 3.2s linear infinite;
 }
-
 .orb-ring-ccw {
   animation: orb-spin-reverse 24s linear infinite;
 }
-
 .orb-ring-ccw-fast {
   animation: orb-spin-reverse 2.4s linear infinite;
 }
-
 .orb-breathe {
   animation: orb-breathe 4.4s ease-in-out infinite;
 }
-
 .orb-sonar {
   animation: orb-ping 1.8s cubic-bezier(0.16, 1, 0.3, 1) infinite;
 }
-
 .orb-sonar-delay {
   animation: orb-ping 1.8s cubic-bezier(0.16, 1, 0.3, 1) 0.6s infinite;
 }
-
 .voice-bar {
   transform-origin: center;
   animation: voice-bar 0.78s ease-in-out infinite;
@@ -145,55 +381,56 @@ body,
   margin-left: 3px;
   vertical-align: -2px;
   border-radius: 2px;
-  background: #22d3ee;
+  background: linear-gradient(180deg, #38d1f5, #b94fe6);
+  box-shadow: 0 0 8px rgba(56, 209, 245, 0.7);
   animation: caret-blink 0.9s ease-in-out infinite;
 }
 
-/* Obsidian Highlight.js syntax colors */
+/* Highlight.js syntax theme tuned for smoked liquid-glass cards */
 .hljs {
-  color: #cbd5e1;
+  color: #e6ebf5;
   background: transparent;
 }
 .hljs-comment,
 .hljs-quote {
-  color: #64748b;
+  color: #7c8798;
   font-style: italic;
 }
 .hljs-keyword,
 .hljs-selector-tag,
 .hljs-subst {
-  color: #c084fc;
+  color: #d78bff;
 }
 .hljs-string,
 .hljs-doctag,
 .hljs-regexp,
 .hljs-addition {
-  color: #6ee7b7;
+  color: #5ee6b5;
 }
 .hljs-number,
 .hljs-literal,
 .hljs-variable,
 .hljs-template-variable,
 .hljs-attr {
-  color: #fbbf24;
+  color: #f9b864;
 }
 .hljs-title,
 .hljs-section,
 .hljs-function .hljs-title {
-  color: #38bdf8;
+  color: #5bd9ff;
 }
 .hljs-type,
 .hljs-class .hljs-title,
 .hljs-built_in {
-  color: #67e8f9;
+  color: #ff85c4;
 }
 .hljs-symbol,
 .hljs-bullet,
 .hljs-link {
-  color: #f472b6;
+  color: #9bb8ff;
 }
 .hljs-deletion {
-  color: #fb7185;
+  color: #ff7c78;
 }
 .hljs-emphasis {
   font-style: italic;
@@ -202,21 +439,19 @@ body,
   font-weight: 600;
 }
 
-/* Minimal Markdown typography */
+/* Markdown typography inside smoked liquid glass slabs */
 .markdown-body {
-  line-height: 1.7;
-  color: #e2e8f0;
+  line-height: 1.68;
+  color: #eef1f7;
   font-size: 0.94rem;
 }
 
 .markdown-body p {
   margin: 0.55rem 0;
 }
-
 .markdown-body p:first-child {
   margin-top: 0;
 }
-
 .markdown-body p:last-child {
   margin-bottom: 0;
 }
@@ -226,20 +461,19 @@ body,
 .markdown-body h3,
 .markdown-body h4 {
   font-weight: 600;
-  color: #f8fafc;
+  color: #ffffff;
   margin-top: 1.15rem;
   margin-bottom: 0.45rem;
   letter-spacing: -0.015em;
 }
-
 .markdown-body h1 {
-  font-size: 1.35rem;
+  font-size: 1.32rem;
 }
 .markdown-body h2 {
-  font-size: 1.18rem;
+  font-size: 1.16rem;
 }
 .markdown-body h3 {
-  font-size: 1.04rem;
+  font-size: 1.03rem;
 }
 
 .markdown-body ul,
@@ -247,30 +481,27 @@ body,
   margin: 0.55rem 0;
   padding-left: 1.35rem;
 }
-
 .markdown-body ul {
   list-style-type: disc;
 }
-
 .markdown-body ol {
   list-style-type: decimal;
 }
-
 .markdown-body li {
   margin: 0.22rem 0;
 }
 
 .markdown-body blockquote {
   margin: 0.7rem 0;
-  padding: 0.45rem 0.9rem;
-  border-left: 2px solid rgba(34, 211, 238, 0.55);
-  background: rgba(15, 23, 42, 0.5);
-  color: #94a3b8;
-  border-radius: 0 0.5rem 0.5rem 0;
+  padding: 0.48rem 0.95rem;
+  border-left: 2.5px solid #38d1f5;
+  background: rgba(56, 209, 245, 0.08);
+  color: #c7d4e6;
+  border-radius: 0 0.75rem 0.75rem 0;
 }
 
 .markdown-body a {
-  color: #38bdf8;
+  color: #6ce0ff;
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -281,22 +512,19 @@ body,
   margin: 0.75rem 0;
   font-size: 0.87rem;
 }
-
 .markdown-body th,
 .markdown-body td {
-  border: 1px solid rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.12);
   padding: 0.45rem 0.7rem;
   text-align: left;
 }
-
 .markdown-body th {
-  background: rgba(255, 255, 255, 0.05);
-  color: #f1f5f9;
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
   font-weight: 600;
 }
-
 .markdown-body hr {
   border: none;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
   margin: 1rem 0;
 }
