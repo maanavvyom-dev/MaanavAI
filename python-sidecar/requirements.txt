@@ -1,0 +1,6 @@
+# FastAPI sidecar dependencies for the Maanav AI hybrid desktop app.
+# Core memory, TTS, Whisper, Pillow, and Ollama/cloud logic live in the repo root
+# and use ../requirements.txt (and optional ../requirements-voice.txt for Piper TTS).
+fastapi>=0.115.0
+uvicorn[standard]>=0.32.0
+pydantic>=2.0.0

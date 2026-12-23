@@ -1,0 +1,22 @@
+[package]
+name = "maanav-ai"
+version = "2.0.0"
+description = "Maanav AI — Hybrid local-first desktop assistant powered by Tauri v2, React, Ollama, and FastAPI"
+authors = ["maanavvyom-dev"]
+edition = "2021"
+
+[lib]
+name = "maanav_ai_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-global-shortcut = "2"
+reqwest = { version = "0.12", features = ["json", "stream"] }
+futures-util = "0.3"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }

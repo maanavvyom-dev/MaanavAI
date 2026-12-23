@@ -4,23 +4,36 @@
 tts_venv/
 __pycache__/
 *.py[cod]
+*.pyc
 *$py.class
 .pytest_cache/
 .cache/
 .ollama/
+
+# Node, Vite, and Tauri v2 build artifacts
+node_modules/
+dist/
+*.tsbuildinfo
+src-tauri/target/
+src-tauri/gen/
 
 # Environment variables & secrets
 .env
 .env.*
 !.env.example
 
-# Personal runtime state & logs
+# Personal runtime state, local databases & logs
 chats.json
 chats.json.*.bak
 chat_history.json
 memory.json
 settings.json
 routines.json
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
 logs/
 *.log
 *.log.*
