@@ -1,56 +1,57 @@
-# Maanav AI (Friday) — Hybrid Desktop Assistant
+<p align="center">
+  <img src="assets/maanav-ai-icon.png" alt="Maanav AI" width="112" />
+</p>
 
-A local-first Windows desktop AI assistant built with **Tauri v2 (Rust)**, **React + TypeScript + Tailwind CSS**, streaming **Ollama** inference, and a **Python FastAPI sidecar** that reuses Maanav AI's existing memory, TTS, speech recognition, session archive, and personality modules.
+# Maanav AI
 
-> The original Tkinter desktop app (`app.py`) and all 139 unit tests in `tests/` remain intact and working alongside the new hybrid desktop app.
+A local-first Windows desktop AI assistant built with **Tauri v2 (Rust)**, **React + TypeScript + Tailwind CSS**, streaming **Ollama** inference, **Gemini-first** cloud routing with fast complexity fallback, and a **Python FastAPI sidecar** for memory, voice (STT/TTS), sessions, screen context, and instant safe desktop commands.
 
 ## Architecture
 
 ```
-React + Tailwind CSS (src/)
+React + Tailwind CSS (src/) — Dark Obsidian Liquid Glass UI
         │  strict IPC (@tauri-apps/api/core: invoke / Channel)
         ▼
 Tauri v2 Host — Rust (src-tauri/)
+  • Auto-starts Ollama & Python sidecar silently on app launch
   • System tray icon & Alt+Space global show/hide shortcut
-  • Streaming Ollama chat (/api/chat, stream: true) + dynamic model list (/api/tags)
-  • Automatic fallback when a text-only model receives screen context
+  • Gemini 3.6 Flash SSE first (45s circuit breaker on outage/offline)
+  • Sub-ms complexity router -> fast 4B vs. complex/vision Ollama model
+  • Instant safe local command dispatch ("open yt", "battery", "mute", "time")
   • RunEvent::Exit hook -> POST /shutdown on port 8008
         │                                  │
         ▼                                  ▼
 Ollama (127.0.0.1:11434)      Python FastAPI Sidecar (127.0.0.1:8008)
-  • qwen3:4b-instruct           • /health, /config/prompt, /shutdown
-  • qwen3.5:9b (vision)         • /memory/{list,search,save,id}  -> memory.py
-  • any installed local model   • /tts, /tts/stop                -> voice_output.py / Piper / Gemini / pyttsx3
-                                • /stt                           -> voice_input.py / faster-whisper
+  • qwen3:4b-instruct (fast)    • /health, /config/prompt, /shutdown
+  • qwen3.5:9b (complex/vision) • /memory/{list,search,save,id}  -> memory.py
+  • any installed local model   • /tts, /tts/voices, /tts/stop   -> Piper / Gemini / SAPI
+                                • /stt                           -> PyAudioWPatch + Whisper
                                 • /sessions/*                    -> conversation_history.py
                                 • /screen/capture                -> Pillow ImageGrab
+                                • /command/run                   -> router.py + tools/
 ```
 
 ## Features
 
-- **Minimalist Glass UI:** Obsidian dark mode, subtle glassmorphism, generous spacing, centered animated orb, streaming chat view, and floating input pill.
-- **Interactive Orb:** Smooth visual states for `idle`, `listening`, `thinking`, and `speaking`.
-- **Command Palette (`Ctrl+K`):** Quickly switch Ollama models, toggle TTS or screen context, trigger mic capture, attach a screenshot, clear chat, or open either drawer.
-- **Collapsible Slide-Over Drawers (hidden by default):**
-  - *Left drawer:* Saved session history (`chats.json`) with search, create, and delete.
-  - *Right drawer:* Live Memory Inspector (`memory.json` view/add/delete) and Quick Settings (model selector, temperature slider, TTS toggle, screen context toggle, system prompt editor, diagnostics).
-- **Rich Chat Stream:** Streaming GFM Markdown with syntax-highlighted code blocks (`highlight.js`) and one-click Copy buttons, plus file attachments (images + code/text files), voice input, and screen capture chips.
-- **Strict IPC:** React communicates exclusively with Rust via `@tauri-apps/api/core` (`invoke` and `Channel`).
-- **Desktop Integration:** System tray icon (show/hide/quit), global `Alt+Space` toggle hotkey, and clean Windows sidecar shutdown on app exit.
+- **Dark Obsidian Liquid Glass UI:** Sculpted frosted obsidian canvas, chromatic refractive rims, caustic glows, interactive animated orb (`idle`, `listening`, `thinking`, `speaking`), streaming Markdown with syntax highlighting and one-click code copy.
+- **Smart Routing (`Auto` default):** Executes safe local commands in milliseconds, tries Gemini `gemini-3.6-flash` first with a 45-second circuit breaker, then routes fallback prompts to your smallest Ollama model for simple tasks or largest/vision model for complex, settings, coding, and screenshot tasks.
+- **Voice Input & Multi-Backend Voice Picker:**
+  - Local microphone capture (`PyAudioWPatch` + `faster-whisper`) with physical mic detection (never Stereo Mix).
+  - Visible **Sound / Muted** toggle pill in the composer, plus a **Voice Engine & Voice** picker in Settings (**Auto**, **Gemini Expressive** — 8 voices, **Piper Neural** offline, **Windows SAPI**) with a **Test Voice** preview button.
+- **Command Palette (`Ctrl+K`):** Switch routing modes/models, toggle TTS or screen context, capture screen, trigger voice input, or open drawers.
+- **Collapsible Drawers:** Left History Drawer (`chats.json` search/create/delete) and right Memory Inspector & Settings Drawer (`memory.json` live view/add/delete, temperature, system prompt, diagnostics).
+- **Standalone Windows App:** NSIS installer (`Maanav AI_2.0.0_x64-setup.exe`), custom rounded-square icon, system tray, `Alt+Space` toggle, and zero terminal windows.
 
 ## Prerequisites
 
 - **Windows 10/11** with WebView2 Runtime
-- **Node.js 20+** (PowerShell users can use `npm.cmd` if script execution policy blocks `npm.ps1`)
-- **Rust & Cargo** (`x86_64-pc-windows-msvc`) + Visual Studio Build Tools (C++ workload)
-- **Python 3.10+** (existing repo uses `.venv` with Python 3.14)
-- **Ollama** installed and running on `http://127.0.0.1:11434`
-
-Pull at least one local model:
+- **Node.js 20+** (use `npm.cmd` if PowerShell blocks `npm.ps1`)
+- **Rust & Cargo** (`x86_64-pc-windows-msvc`) + Visual Studio Build Tools
+- **Python 3.10+** (repo uses `.venv`)
+- **Ollama** installed locally
 
 ```powershell
 ollama pull qwen3:4b-instruct
-# Optional vision-capable model for screen context:
 ollama pull qwen3.5:9b
 ```
 
@@ -62,15 +63,12 @@ ollama pull qwen3.5:9b
 python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m pip install -r python-sidecar\requirements.txt
+# Optional offline neural voice (Piper, GPL-3.0-or-later):
+.\.venv\Scripts\python.exe -m pip install -r requirements-voice.txt
 ```
 
-Optional extras:
-- Offline neural TTS (Piper, GPL-3.0-or-later): `.\.venv\Scripts\python.exe -m pip install -r requirements-voice.txt`
-- Hand gestures: `.\.venv\Scripts\python.exe -m pip install -r requirements-vision.txt`
-
 Optional environment variables (copy `.env.example` to `.env`; never commit `.env`):
-- `GEMINI_API_KEY` — enables opt-in expressive Gemini TTS and legacy cloud features
-- `OPENAI_API_KEY` — enables legacy OpenAI routing in `app.py`
+- `GEMINI_API_KEY` — enables Gemini 3.6 Flash cloud chat & expressive Gemini TTS voices
 - `MAANAV_OFFLINE_AI=1` / `MAANAV_OFFLINE_VOICE=1` — enforce offline-only mode
 
 ### 2. Frontend Dependencies
@@ -79,52 +77,33 @@ Optional environment variables (copy `.env.example` to `.env`; never commit `.en
 npm.cmd install
 ```
 
-### 3. Run in Development
-
-Start Ollama (if not already running), then run the Python sidecar and Tauri app in two terminals:
-
-**Terminal 1 — Python FastAPI Sidecar (`127.0.0.1:8008`):**
+### 3. Run in Development or Build Standalone Installer
 
 ```powershell
-npm.cmd run sidecar
-```
-
-**Terminal 2 — Tauri v2 Desktop App:**
-
-```powershell
+# Dev mode (Tauri auto-starts the sidecar & Ollama silently if not already running)
 npm.cmd run tauri dev
-```
 
-*(Closing Maanav AI cleanly sends `POST http://127.0.0.1:8008/shutdown` so the Python sidecar exits cleanly on Windows.)*
-
-### 4. Production Build & Checks
-
-```powershell
+# Type-check & build frontend only
 npm.cmd run build
-cd src-tauri; cargo check
-npm.cmd run tauri build
+
+# Build standalone Windows NSIS installer
+npm.cmd run tauri build -- --bundles nsis
 ```
 
-Run the existing Python unit test suite anytime:
+### 4. Tests
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
 ```
 
-### 5. Legacy Tkinter App
-
-The original desktop UI is still available:
-
-```powershell
-.\.venv\Scripts\python.exe app.py
-```
-
 ## Project Structure
 
-- `src/` — React 19 + TypeScript + Tailwind CSS v4 frontend (`App.tsx`, `lib/ipc.ts`, `components/{Orb,MarkdownMessage,CommandPalette,HistoryDrawer,InspectorDrawer}.tsx`)
-- `src-tauri/` — Tauri v2 Rust host (`src/lib.rs`, `src/main.rs`, `tauri.conf.json`, `capabilities/default.json`, `icons/`)
+- `src/` — React 19 + TypeScript + Tailwind CSS v4 frontend
+- `src-tauri/` — Tauri v2 Rust host, global shortcut, tray icon, sidecar auto-launch, custom icons
 - `python-sidecar/` — FastAPI + Uvicorn sidecar (`server.py`, `requirements.txt`)
-- Root Python modules — Reused `memory.py`, `conversation_history.py`, `personality.py`, `ollama_models.py`, `voice_output.py`, `offline_tts.py`, `expressive_tts.py`, `voice_selection.py`, `voice_expression.py`, `voice_input.py`, `router.py`, `ai_routing.py`, `tools/`, and `tests/`
+- Root Python modules — Active modules imported by `python-sidecar/server.py`: `app_launcher.py`, `conversation_history.py`, `expressive_tts.py`, `memory.py`, `offline_tts.py`, `ollama_models.py`, `personality.py`, `router.py`, `voice_expression.py`, `voice_input.py`, `voice_output.py`, `voice_selection.py`, and `tools/{app_finder,apps,system}.py`
+- `tests/` — Unit tests covering the active voice, TTS, and personality modules
+- `assets/maanav-ai-icon.png` — Custom rounded-square Liquid Glass app icon
 
 ## License
 
