@@ -249,6 +249,7 @@ pub struct AskResult {
     pub provider: String, // "local-command" | "gemini" | "ollama-fast" | "ollama-complex" | "ollama-manual"
     pub complexity: String, // "command" | "low" | "high"
     pub route_ms: f64,
+    pub response_ms: f64,
     pub fallback_reason: Option<String>,
     pub memory_used: usize,
     pub memory_saved: bool,
@@ -904,12 +905,14 @@ async fn ask_maanav(
                 tts_backend.clone(),
                 tts_voice.clone(),
             );
+            let total_ms = t_start.elapsed().as_secs_f64() * 1000.0;
             return Ok(AskResult {
                 reply: cmd_reply,
                 model: "local-action".to_string(),
                 provider: "local-command".to_string(),
                 complexity: "command".to_string(),
-                route_ms: cmd_ms.max(t_start.elapsed().as_secs_f64() * 1000.0),
+                route_ms: cmd_ms.max(0.0),
+                response_ms: total_ms.max(cmd_ms),
                 fallback_reason: None,
                 memory_used: 0,
                 memory_saved: false,
@@ -1013,12 +1016,14 @@ async fn ask_maanav(
                                 tts_voice.clone(),
                             );
                         }
+                        let response_ms = t_start.elapsed().as_secs_f64() * 1000.0;
                         return Ok(AskResult {
                             reply,
                             model: GEMINI_MODEL.to_string(),
                             provider: "gemini".to_string(),
                             complexity,
                             route_ms,
+                            response_ms,
                             fallback_reason: None,
                             memory_used,
                             memory_saved: false,
@@ -1226,12 +1231,14 @@ async fn ask_maanav(
         );
     }
 
+    let response_ms = t_start.elapsed().as_secs_f64() * 1000.0;
     Ok(AskResult {
         reply: full_reply,
         model: chosen_model,
         provider: provider_label,
         complexity: complexity_label.to_string(),
         route_ms,
+        response_ms,
         fallback_reason,
         memory_used,
         memory_saved: false,

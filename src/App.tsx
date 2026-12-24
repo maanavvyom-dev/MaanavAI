@@ -83,6 +83,21 @@ function makeId(): string {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
+function formatDuration(ms: number): string {
+  if (!Number.isFinite(ms) || ms < 0) return "";
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  return `${(ms / 1000).toFixed(2)}s`;
+}
+
+function formatProviderLabel(provider?: string, model?: string): string {
+  if (provider === "gemini") return `Gemini · ${model || "gemini-3.6-flash"}`;
+  if (provider === "local-command") return "Local Action";
+  if (provider?.startsWith("ollama-") || (model && model !== "auto")) {
+    return `Ollama · ${model || "local"}`;
+  }
+  return model || "AI";
+}
+
 export function App() {
   const [orbState, setOrbState] = useState<OrbState>("idle");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -462,6 +477,7 @@ export function App() {
     }
 
     try {
+      const turnStart = performance.now();
       const result = await askMaanav({
         prompt,
         model: settings.model,
@@ -483,6 +499,11 @@ export function App() {
         },
       });
 
+      const elapsedMs =
+        typeof result.response_ms === "number" && result.response_ms > 0
+          ? result.response_ms
+          : performance.now() - turnStart;
+
       setMessages((prev) =>
         prev.map((m) =>
           m.id === assistantId
@@ -493,6 +514,7 @@ export function App() {
                 provider: result.provider,
                 complexity: result.complexity,
                 routeMs: result.route_ms,
+                responseMs: elapsedMs,
                 fallbackReason: result.fallback_reason,
                 streaming: false,
                 screenAttached: result.screen_attached,
@@ -795,44 +817,44 @@ export function App() {
                           )}
                         </div>
                         {!msg.streaming && !msg.error && msg.content && (
-                          <div className="flex flex-wrap items-center gap-2 px-2 text-[10px] text-white/50">
-                            {msg.model && (
-                              <span
-                                title={msg.fallbackReason || undefined}
-                                className="font-mono font-medium"
-                              >
-                                {msg.model}
-                              </span>
-                            )}
-                            {msg.provider && msg.provider !== "ollama-manual" && (
-                              <span
-                                title={msg.fallbackReason || undefined}
-                                className={`rounded-full px-2 py-0.5 text-[9px] font-semibold tracking-wide uppercase ${
-                                  msg.provider === "gemini"
-                                    ? "border border-violet-400/40 bg-violet-500/20 text-violet-200"
-                                    : msg.provider === "local-command"
-                                      ? "border border-emerald-400/40 bg-emerald-500/20 text-emerald-200"
-                                      : msg.provider === "ollama-complex"
-                                        ? "border border-amber-400/40 bg-amber-500/20 text-amber-200"
-                                        : "border border-sky-400/40 bg-sky-500/20 text-sky-200"
-                                }`}
-                              >
-                                {msg.provider === "gemini"
-                                  ? "Gemini"
+                          <div className="flex flex-wrap items-center gap-2 px-2 text-[10px] text-white/60">
+                            <span
+                              title={[
+                                typeof msg.responseMs === "number"
+                                  ? `Response: ${formatDuration(msg.responseMs)}`
+                                  : "",
+                                typeof msg.routeMs === "number"
+                                  ? `Route: ${msg.routeMs < 10 ? `${msg.routeMs.toFixed(1)}ms` : `${Math.round(msg.routeMs)}ms`}`
+                                  : "",
+                                msg.fallbackReason ? `Fallback: ${msg.fallbackReason}` : "",
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")}
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-mono text-[10px] font-medium ${
+                                msg.provider === "gemini"
+                                  ? "border-violet-400/45 bg-violet-500/18 text-violet-100"
                                   : msg.provider === "local-command"
-                                    ? "Local Action"
+                                    ? "border-emerald-400/45 bg-emerald-500/18 text-emerald-100"
                                     : msg.provider === "ollama-complex"
-                                      ? "Complex"
-                                      : "Fast"}
-                              </span>
-                            )}
-                            {typeof msg.routeMs === "number" && (
-                              <span className="font-mono text-white/40">
-                                {msg.routeMs < 10 ? `${msg.routeMs.toFixed(1)}ms` : `${Math.round(msg.routeMs)}ms`}
+                                      ? "border-amber-400/45 bg-amber-500/18 text-amber-100"
+                                      : "border-sky-400/45 bg-sky-500/18 text-sky-100"
+                              }`}
+                            >
+                              <span>{formatProviderLabel(msg.provider, msg.model)}</span>
+                              {typeof msg.responseMs === "number" && (
+                                <>
+                                  <span className="opacity-45">·</span>
+                                  <span>{formatDuration(msg.responseMs)}</span>
+                                </>
+                              )}
+                            </span>
+                            {msg.provider && msg.provider !== "gemini" && msg.provider !== "local-command" && msg.provider !== "ollama-manual" && (
+                              <span className="rounded-full border border-white/12 bg-white/[0.06] px-2 py-0.5 text-[9px] font-semibold tracking-wide text-white/65 uppercase">
+                                {msg.provider === "ollama-complex" ? "Complex" : "Fast"}
                               </span>
                             )}
                             {msg.fallbackReason && (
-                              <span className="text-[9px] text-white/40" title={msg.fallbackReason}>
+                              <span className="text-[9px] text-white/45" title={msg.fallbackReason}>
                                 fallback
                               </span>
                             )}

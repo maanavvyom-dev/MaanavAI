@@ -12,6 +12,7 @@ export interface ChatMessage extends ChatTurn {
   provider?: string;
   complexity?: string;
   routeMs?: number;
+  responseMs?: number;
   fallbackReason?: string | null;
   screenAttached?: boolean;
   attachments?: string[];
@@ -63,6 +64,7 @@ export interface AskResult {
   provider: string;
   complexity: string;
   route_ms: number;
+  response_ms?: number;
   fallback_reason?: string | null;
   memory_used: number;
   memory_saved: boolean;
